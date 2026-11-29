@@ -1,25 +1,31 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { BadgeCheck, CheckCircle2, ClipboardList, IndianRupee, MapPin, PackageCheck, PackageSearch, Rocket, Store, Truck, Users } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, BadgeCheck, FileCheck2, IndianRupee, KeyRound, MapPin, MessageSquareText, PackageSearch, Rocket, ShieldCheck, Smartphone, Store, Truck, Users } from 'lucide-react'
 import ProductCard from '@/components/product/ProductCard'
 import InfiniteProductGrid, { PRODUCT_GRID } from '@/components/product/InfiniteProductGrid'
-import { CategoryIcon, SellerAvatar, tint } from '@/components/marketplace'
+import { SellerAvatar, tint } from '@/components/marketplace'
 import { Breadcrumbs, EmptyState, ErrorState, Field, PageLoader, SkeletonCard, Spinner } from '@/components/ui'
-import { useCatalog, useStore } from '@/context/StoreContext'
+import { OtpInput, useCountdown } from '@/components/auth/OtpInput'
+import { DevOtpHint } from '@/pages/store/AccountAuthPage'
+import { useCatalog } from '@/context/StoreContext'
 import { useToast } from '@/context/ToastContext'
+import { hasRole, useSession } from '@/lib/tokenStore'
+import { isApiError } from '@/lib/apiError'
+import { USE_ADMIN_LOGIN, sellerHome } from '@/lib/sessionHome'
+import { authService, type OtpChallenge } from '@/services/authService'
 import { DEFAULT_COMMISSION } from '@/services/sellerService'
+import { SELLER_STATUS_TEXT } from '@/services/sellerOnboardingService'
 import { cn, formatDate } from '@/lib/format'
-import type { Seller, SellerApplication } from '@/types'
 
 /* ======================================================================
-   /sell: marketing page + seller application form
+   /sell: marketing page + OTP-first seller sign-up (then the onboarding wizard)
    ====================================================================== */
 
 const STEPS = [
-  { icon: ClipboardList, title: 'Apply', text: 'Tell us about your business and what you sell.' },
-  { icon: BadgeCheck, title: 'Get verified', text: 'Our team reviews your details, usually within 48 hours.' },
-  { icon: PackageCheck, title: 'List products', text: 'Add your catalogue with photos, prices and stock.' },
-  { icon: Rocket, title: 'Start selling', text: 'Receive orders, ship them and get paid.' },
+  { icon: Smartphone, title: 'Verify your mobile', text: 'Sign up with a one-time password. No password to remember.' },
+  { icon: FileCheck2, title: 'Complete KYC', text: 'Business, GST/PAN, pickup address, bank and documents. Save and continue any time.' },
+  { icon: BadgeCheck, title: 'Get approved', text: 'Our team reviews your application, usually within 2 working days.' },
+  { icon: Rocket, title: 'Start selling', text: 'List your products, receive orders and get paid to your bank.' },
 ]
 
 const PERKS = [
@@ -29,74 +35,13 @@ const PERKS = [
   { icon: Store, title: 'Your own shop page', color: '#ea580c' },
 ]
 
-type FormValues = Omit<SellerApplication, 'categoryIds'> & { categoryIds: string[]; agree: boolean }
-type Errors = Partial<Record<keyof FormValues, string>>
-
-const EMPTY: FormValues = { shopName: '', ownerName: '', email: '', phone: '', city: '', state: '', gstin: '', categoryIds: [], description: '', agree: false }
-
-const validate = (v: FormValues): Errors => {
-  const e: Errors = {}
-  if (v.shopName.trim().length < 3) e.shopName = 'Enter your shop or brand name (at least 3 characters).'
-  if (v.ownerName.trim().length < 2) e.ownerName = 'Enter the owner or contact person name.'
-  if (!/^\S+@\S+\.\S+$/.test(v.email.trim())) e.email = 'Enter a valid email address.'
-  if (!/^[6-9]\d{9}$/.test(v.phone.replace(/[\s-]/g, ''))) e.phone = 'Enter a valid 10-digit Indian mobile number.'
-  if (!v.city.trim()) e.city = 'Enter your city.'
-  if (!v.state.trim()) e.state = 'Enter your state.'
-  if (v.gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/i.test(v.gstin.trim())) e.gstin = 'GSTIN should be 15 characters, e.g. 08ABCDE1234F1Z5. Leave blank if you do not have one yet.'
-  if (v.categoryIds.length === 0) e.categoryIds = 'Choose at least one category you want to sell in.'
-  if (v.description.trim().length < 20) e.description = 'Tell us a little about your products (at least 20 characters).'
-  if (!v.agree) e.agree = 'Please accept the seller terms to continue.'
-  return e
-}
+const normaliseMobile = (v: string) => v.replace(/[\s-]/g, '').replace(/^(\+91|91(?=\d{10}$)|0)/, '')
+const isValidMobile = (v: string) => /^[6-9]\d{9}$/.test(normaliseMobile(v))
 
 export function SellPage() {
   const { categories } = useCatalog()
-  const { applyAsSeller } = useStore()
-  const toast = useToast()
-  const [params] = useSearchParams()
-  const preselected = params.get('category')
-  const [values, setValues] = useState<FormValues>(() => ({ ...EMPTY, categoryIds: preselected ? [preselected] : [] }))
-  const [errors, setErrors] = useState<Errors>({})
-  const [busy, setBusy] = useState(false)
-  const [submitted, setSubmitted] = useState<Seller | null>(null)
-
-  const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) => {
-    setValues((v) => ({ ...v, [key]: value }))
-    if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }))
-  }
-
-  const text = (key: Exclude<keyof FormValues, 'categoryIds' | 'agree'>) => ({
-    id: `sell-${key}`,
-    value: values[key] ?? '',
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => set(key, e.target.value),
-    'aria-invalid': errors[key] ? true : undefined,
-    'aria-describedby': errors[key] ? `sell-${key}-error` : undefined,
-    className: 'input',
-  })
-
-  const toggleCategory = (id: string) =>
-    set('categoryIds', values.categoryIds.includes(id) ? values.categoryIds.filter((c) => c !== id) : [...values.categoryIds, id])
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const found = validate(values)
-    setErrors(found)
-    if (Object.keys(found).length) {
-      document.getElementById(`sell-${Object.keys(found)[0]}`)?.focus()
-      return
-    }
-    setBusy(true)
-    try {
-      const { agree: _agree, ...application } = values
-      const seller = await applyAsSeller(application)
-      setSubmitted(seller)
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-    } catch (err) {
-      toast.error('Could not submit application', err instanceof Error ? err.message : 'Please try again.')
-    } finally {
-      setBusy(false)
-    }
-  }
+  const session = useSession()
+  const seller = hasRole(session.user, 'Seller') && session.user?.sellerCode ? session.user : null
 
   return (
     <div>
@@ -117,9 +62,15 @@ export function SellPage() {
               </li>
             ))}
           </ul>
-          <a href="#apply" className="btn btn-lg mt-8 rounded-full bg-white font-bold text-navy-900 hover:bg-white/90">
-            Apply now
-          </a>
+          {seller ? (
+            <Link to={sellerHome(seller)} className="btn btn-lg mt-8 rounded-full bg-white font-bold text-navy-900 hover:bg-white/90">
+              {seller.sellerStatus === 'approved' ? 'Go to seller dashboard' : 'Continue your application'} <ArrowRight className="h-5 w-5" aria-hidden />
+            </Link>
+          ) : (
+            <a href="#apply" className="btn btn-lg mt-8 rounded-full bg-white font-bold text-navy-900 hover:bg-white/90">
+              Start selling
+            </a>
+          )}
         </div>
       </section>
 
@@ -142,127 +93,185 @@ export function SellPage() {
         </ol>
       </section>
 
-      {/* Application */}
+      {/* Start / continue */}
       <section id="apply" className="scroll-mt-32 bg-slate-50 py-14" aria-labelledby="apply-heading">
-        <div className="container-page max-w-3xl">
-          {submitted ? (
-            <div className="card p-8 text-center sm:p-12" role="status">
-              <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-                <CheckCircle2 className="h-9 w-9" aria-hidden />
+        <div className="container-page max-w-xl">
+          {seller ? (
+            <div className="card p-8 text-center">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                <ShieldCheck className="h-8 w-8" aria-hidden />
               </span>
-              <h2 className="mt-5 text-2xl font-extrabold">Application received!</h2>
-              <p className="mx-auto mt-2 max-w-md text-slate-600">
-                Thank you, {submitted.ownerName}. <strong>{submitted.shopName}</strong> is now <strong>pending review</strong>. Our seller team will contact you at {submitted.email} within 48 hours.
+              <h2 id="apply-heading" className="mt-4 text-2xl font-extrabold">
+                Welcome back{seller.firstName ? `, ${seller.firstName}` : ''}
+              </h2>
+              <p className="mt-2 text-slate-600">
+                Seller ID <span className="font-mono font-semibold text-navy-900">{seller.sellerCode}</span>
+                {seller.sellerStatus && (
+                  <>
+                    {' '}
+                    · Status <strong>{SELLER_STATUS_TEXT[seller.sellerStatus]}</strong>
+                  </>
+                )}
               </p>
-              <p className="mt-4 text-xs text-slate-500">
-                <span className="demo-badge mr-1.5">Demo</span> Open the admin panel → Sellers to approve this application.
-              </p>
-              <div className="mt-7 flex flex-wrap justify-center gap-3">
-                <Link to="/" className="btn btn-primary rounded-full">
-                  Back to home
-                </Link>
-                <button
-                  type="button"
-                  className="btn btn-outline rounded-full"
-                  onClick={() => {
-                    setSubmitted(null)
-                    setValues(EMPTY)
-                  }}
-                >
-                  Submit another application
-                </button>
-              </div>
+              <Link to={sellerHome(seller)} className="btn btn-primary btn-lg mt-6 rounded-full">
+                {seller.sellerStatus === 'approved' ? 'Go to seller dashboard' : seller.sellerStatus === 'draft' || seller.sellerStatus === 'actionRequired' ? 'Continue your application' : 'View application status'}
+                <ArrowRight className="h-5 w-5" aria-hidden />
+              </Link>
             </div>
           ) : (
-            <form onSubmit={submit} noValidate className="card p-6 sm:p-10">
-              <h2 id="apply-heading" className="text-2xl font-extrabold">
-                Seller application
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">All fields are required unless marked optional.</p>
-
-              <div className="mt-8 grid gap-5 sm:grid-cols-2">
-                <Field label="Shop / brand name" htmlFor="sell-shopName" error={errors.shopName}>
-                  <input {...text('shopName')} placeholder="e.g. Jaipur Bandhej House" autoComplete="organization" />
-                </Field>
-                <Field label="Owner / contact person" htmlFor="sell-ownerName" error={errors.ownerName}>
-                  <input {...text('ownerName')} autoComplete="name" />
-                </Field>
-                <Field label="Business email" htmlFor="sell-email" error={errors.email}>
-                  <input {...text('email')} type="email" autoComplete="email" />
-                </Field>
-                <Field label="Mobile number" htmlFor="sell-phone" error={errors.phone}>
-                  <input {...text('phone')} type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="10-digit mobile" />
-                </Field>
-                <Field label="City" htmlFor="sell-city" error={errors.city}>
-                  <input {...text('city')} autoComplete="address-level2" />
-                </Field>
-                <Field label="State" htmlFor="sell-state" error={errors.state}>
-                  <input {...text('state')} autoComplete="address-level1" />
-                </Field>
-                <div className="sm:col-span-2">
-                  <Field label="GSTIN (optional)" htmlFor="sell-gstin" error={errors.gstin} hint="Required before your first payout. You can add it later.">
-                    <input {...text('gstin')} className="input uppercase" maxLength={15} />
-                  </Field>
-                </div>
-              </div>
-
-              <fieldset className="mt-6">
-                <legend className="label">What will you sell?</legend>
-                <div id="sell-categoryIds" tabIndex={-1} className="mt-1 flex flex-wrap gap-2 focus:outline-none" role="group" aria-describedby={errors.categoryIds ? 'sell-categoryIds-error' : undefined}>
-                  {categories.map((c) => {
-                    const on = values.categoryIds.includes(c.id)
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => toggleCategory(c.id)}
-                        className="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition"
-                        style={on ? { backgroundColor: c.color, borderColor: c.color, color: '#fff' } : { borderColor: tint(c.color, 0.35), color: c.color, backgroundColor: tint(c.color, 0.05) }}
-                      >
-                        {on ? <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> : <CategoryIcon category={c} className="h-3.5 w-3.5" />}
-                        {c.name}
-                      </button>
-                    )
-                  })}
-                </div>
-                {errors.categoryIds && (
-                  <p id="sell-categoryIds-error" className="field-error">
-                    {errors.categoryIds}
-                  </p>
-                )}
-              </fieldset>
-
-              <div className="mt-6">
-                <Field label="About your products" htmlFor="sell-description" error={errors.description}>
-                  <textarea {...text('description')} rows={4} placeholder="What do you make or sell? Roughly how many products? Do you ship yourself?" />
-                </Field>
-              </div>
-
-              <label className="mt-6 flex items-start gap-3 text-sm text-slate-700">
-                <input
-                  id="sell-agree"
-                  type="checkbox"
-                  checked={values.agree}
-                  onChange={(e) => set('agree', e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-navy-900"
-                  aria-invalid={errors.agree ? true : undefined}
-                />
-                <span>
-                  I confirm the details are correct and agree to the seller terms, including a {DEFAULT_COMMISSION}% standard commission per order (demo terms).
-                </span>
-              </label>
-              {errors.agree && <p className="field-error">{errors.agree}</p>}
-
-              <button type="submit" className="bg-rainbow btn btn-lg mt-8 w-full rounded-full font-bold text-white" disabled={busy}>
-                {busy ? <Spinner className="h-5 w-5" /> : <Store className="h-5 w-5" aria-hidden />} {busy ? 'Submitting…' : 'Submit application'}
-              </button>
-              <p className="mt-3 text-center text-xs text-slate-500">Demo only: applications are saved in this browser and no data is sent anywhere.</p>
-            </form>
+            <SellerOtpCard />
           )}
         </div>
       </section>
     </div>
+  )
+}
+
+/** OTP-first seller sign-up. The same form also signs an existing seller back in. */
+function SellerOtpCard() {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const [step, setStep] = useState<'mobile' | 'otp'>('mobile')
+  const [mobile, setMobile] = useState('')
+  const [challenge, setChallenge] = useState<OtpChallenge | null>(null)
+  const [otp, setOtp] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [fieldError, setFieldError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const resendIn = useCountdown(challenge?.resendAfterSeconds ?? 0, challenge?.requestId)
+
+  const fail = (err: unknown, fallback: string) => {
+    setError(isApiError(err) || err instanceof Error ? err.message : fallback)
+    setBusy(false)
+  }
+
+  const requestOtp = async (e?: React.FormEvent) => {
+    e?.preventDefault()
+    setError(null)
+    if (!isValidMobile(mobile)) {
+      setFieldError('Enter a valid 10-digit Indian mobile number.')
+      return
+    }
+    setFieldError(null)
+    setBusy(true)
+    try {
+      setChallenge(await authService.sendOtp(normaliseMobile(mobile), 'sellerSignup'))
+      setOtp('')
+      setStep('otp')
+      setBusy(false)
+    } catch (err) {
+      fail(err, 'Could not send the OTP. Please try again.')
+    }
+  }
+
+  const submitOtp = async (code = otp) => {
+    if (!challenge || code.length !== 6 || busy) return
+    setError(null)
+    setBusy(true)
+    try {
+      const user = await authService.verifyOtp(normaliseMobile(mobile), challenge.requestId, code, 'sellerSignup')
+      toast.success(user.sellerStatus === 'draft' && user.isNewUser ? 'Mobile verified' : 'Welcome back', `Seller ID ${user.sellerCode ?? ''}`)
+      navigate(sellerHome(user))
+    } catch (err) {
+      setOtp('')
+      if (isApiError(err) && err.code === USE_ADMIN_LOGIN) {
+        toast.info('Admin account', 'Please sign in with your admin email and password.')
+        navigate('/admin/login', { state: { notice: err.message } })
+        return
+      }
+      fail(err, 'Could not verify the OTP.')
+    }
+  }
+
+  return (
+    <div className="card p-6 sm:p-10">
+      {step === 'mobile' ? (
+        <>
+          <h2 id="apply-heading" className="text-2xl font-extrabold">
+            Register as a seller
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">Start with your mobile number. Already started? Use the same number to continue where you left off.</p>
+          <form onSubmit={requestOtp} noValidate className="mt-7 space-y-5">
+            <Field label="Mobile number" htmlFor="sell-mobile" error={fieldError ?? undefined}>
+              <div className="flex">
+                <span className="flex items-center rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 px-3 text-sm font-semibold text-slate-600">+91</span>
+                <input
+                  id="sell-mobile"
+                  className="input rounded-l-none"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel-national"
+                  placeholder="98765 43210"
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value)}
+                  aria-invalid={fieldError ? true : undefined}
+                  aria-describedby={fieldError ? 'sell-mobile-error' : undefined}
+                />
+              </div>
+            </Field>
+            {error && <ErrorBox message={error} />}
+            <button type="submit" className="bg-rainbow btn btn-lg w-full rounded-full font-bold text-white" disabled={busy}>
+              {busy ? <Spinner className="h-5 w-5" /> : <MessageSquareText className="h-5 w-5" aria-hidden />} Get OTP
+            </button>
+          </form>
+          <p className="mt-4 text-center text-xs text-slate-500">Keep your GSTIN (or enrolment ID), PAN, bank details and a cancelled cheque handy.</p>
+        </>
+      ) : (
+        challenge && (
+          <>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-navy-900"
+              onClick={() => {
+                setStep('mobile')
+                setError(null)
+              }}
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden /> Change number
+            </button>
+            <h2 id="apply-heading" className="mt-5 text-2xl font-extrabold">
+              Enter the OTP
+            </h2>
+            <p className="mt-2 text-sm text-slate-500">
+              We sent a 6-digit code to <span className="font-semibold text-navy-900">{challenge.maskedMobile}</span>.
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void submitOtp()
+              }}
+              noValidate
+              className="mt-7 space-y-5"
+            >
+              <OtpInput value={otp} onChange={setOtp} onComplete={(c) => void submitOtp(c)} disabled={busy} invalid={!!error} idPrefix="sell-otp" />
+              {error && <ErrorBox message={error} />}
+              <button type="submit" className="btn btn-primary btn-lg w-full" disabled={busy || otp.length !== 6}>
+                {busy ? <Spinner className="h-5 w-5" /> : <KeyRound className="h-5 w-5" aria-hidden />} Verify and continue
+              </button>
+            </form>
+            <p className="mt-5 text-center text-sm text-slate-600">
+              Did not get it?{' '}
+              {resendIn > 0 ? (
+                <span className="text-slate-400">Resend in {resendIn}s</span>
+              ) : (
+                <button type="button" className="font-semibold text-navy-700 hover:underline" onClick={() => void requestOtp()} disabled={busy}>
+                  Resend OTP
+                </button>
+              )}
+            </p>
+            {challenge.devOtp && <DevOtpHint otp={challenge.devOtp} onUse={() => void submitOtp(challenge.devOtp)} />}
+          </>
+        )
+      )}
+    </div>
+  )
+}
+
+function ErrorBox({ message }: { message: string }) {
+  return (
+    <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
+      {message}
+    </p>
   )
 }
 

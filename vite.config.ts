@@ -10,5 +10,13 @@ export default defineConfig({
   },
   // The supplied assets folder is named "Public"; reference it exactly so it also works on case-sensitive hosts.
   publicDir: 'Public',
-  server: { port: 5173 },
+  server: {
+    port: 5173,
+    // Forward API calls to the VIENTO API so the browser sees one origin: the refresh-token cookie stays
+    // first-party (SameSite=Strict works) and no CORS preflight is needed in development.
+    proxy: {
+      '/api': { target: process.env.VITE_API_PROXY_TARGET ?? 'https://localhost:7139', changeOrigin: true, secure: false },
+      '/files': { target: process.env.VITE_API_PROXY_TARGET ?? 'https://localhost:7139', changeOrigin: true, secure: false },
+    },
+  },
 })

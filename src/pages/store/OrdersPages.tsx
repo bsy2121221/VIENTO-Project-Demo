@@ -95,7 +95,7 @@ export function MyOrdersPage() {
     <div className="container-page py-8">
       <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'My Orders' }]} />
       <h1 className="mt-4 text-3xl font-extrabold">My orders</h1>
-      <p className="mt-1 text-slate-600">{user ? <>Signed in as <span className="font-semibold text-navy-900">{user.email}</span>. Orders placed with this email or from this browser appear here.</> : 'Demo orders placed from this browser.'}</p>
+      <p className="mt-1 text-slate-600">{user ? <>Signed in as <span className="font-semibold text-navy-900">{user.email || `+91 ${user.phone}`}</span>. Orders placed with this email or from this browser appear here.</> : 'Demo orders placed from this browser.'}</p>
 
       <div className="mt-8">
         {error ? (

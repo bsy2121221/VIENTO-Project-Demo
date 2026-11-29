@@ -16,8 +16,11 @@ import OrderConfirmationPage from '@/pages/store/OrderConfirmationPage'
 import { MyOrdersPage, OrderTrackingPage, TrackOrderPage } from '@/pages/store/OrdersPages'
 import { NotFoundPage, PolicyPage } from '@/pages/store/MiscPages'
 import AccountAuthPage from '@/pages/store/AccountAuthPage'
+import { AddressesPage, ProfilePage } from '@/pages/store/AccountPages'
 import { AboutPage, ContactPage } from '@/pages/store/InfoPages'
 import { SellPage, SellerShopPage } from '@/pages/store/SellerPages'
+import SellerOnboardingPage, { RequireSeller } from '@/pages/seller/SellerOnboardingPage'
+import SellerDashboardPage from '@/pages/seller/SellerDashboardPage'
 import AdminLoginPage from '@/pages/admin/AdminLoginPage'
 import DashboardPage from '@/pages/admin/DashboardPage'
 import ProductsAdminPage from '@/pages/admin/ProductsAdminPage'
@@ -44,12 +47,44 @@ export default function App() {
                     <Route path="cart" element={<CartPage />} />
                     <Route path="checkout" element={<CheckoutPage />} />
                     <Route path="order-confirmation/:orderNumber" element={<OrderConfirmationPage />} />
-                    <Route path="login" element={<AccountAuthPage key="login" mode="login" />} />
-                    <Route path="register" element={<AccountAuthPage key="register" mode="register" />} />
+                    <Route path="login" element={<AccountAuthPage />} />
+                    <Route path="register" element={<AccountAuthPage />} />
+                    <Route
+                      path="account/profile"
+                      element={
+                        <RequireCustomer>
+                          <ProfilePage />
+                        </RequireCustomer>
+                      }
+                    />
+                    <Route
+                      path="account/addresses"
+                      element={
+                        <RequireCustomer>
+                          <AddressesPage />
+                        </RequireCustomer>
+                      }
+                    />
                     <Route path="about" element={<AboutPage />} />
                     <Route path="contact" element={<ContactPage />} />
                     <Route path="sell" element={<SellPage />} />
                     <Route path="sellers/:slug" element={<SellerShopPage />} />
+                    <Route
+                      path="seller/dashboard"
+                      element={
+                        <RequireSeller>
+                          <SellerDashboardPage />
+                        </RequireSeller>
+                      }
+                    />
+                    <Route
+                      path="seller/onboarding"
+                      element={
+                        <RequireSeller>
+                          <SellerOnboardingPage />
+                        </RequireSeller>
+                      }
+                    />
                     <Route
                       path="orders"
                       element={

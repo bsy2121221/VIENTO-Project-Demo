@@ -1,35 +1,62 @@
-// DEMO ONLY. Credentials are checked in the browser and are not a security boundary.
-// Replace with POST /api/auth/login (JWT or cookie auth) when the backend is added.
-import { ApiError, latency } from './mockDb'
+// Real API (Phase 1). Customer sign-in is mobile + OTP; admin sign-in is email + password + OTP.
+// Endpoints: POST /api/v1/auth/otp/send, /otp/verify, /refresh, /logout, /admin/login, /admin/login/verify-otp
+import { apiClient, type AuthResponse } from '@/lib/apiClient'
+import { tokenStore, type SessionUser } from '@/lib/tokenStore'
 
-export const DEMO_ADMIN = { email: 'admin@vientodemo.com', password: 'Demo@123', name: 'Demo Admin' } as const
+/** Returned after an OTP is sent (OtpChallengeResponse in the API). */
+export interface OtpChallenge {
+  requestId: string
+  expiresAtUtc: string
+  resendAfterSeconds: number
+  /** e.g. "+91 98XXXXXX10" */
+  maskedMobile: string
+  /** Development only: the OTP itself, so the flow can be tested without SMS. */
+  devOtp?: string
+}
 
-const SESSION_KEY = 'viento.demo.v1.adminSession'
+/** Why the OTP is sent (OtpPurpose in the API). */
+export type OtpPurpose = 'customerLogin' | 'sellerSignup' | 'sellerLogin'
 
-export interface AdminSession {
-  email: string
-  name: string
-  signedInAt: string
+const noRetry = { retryOn401: false } as const
+
+const signIn = (data: AuthResponse): SessionUser => {
+  tokenStore.setSession(data.accessToken, data.expiresAtUtc, data.user)
+  return data.user
 }
 
 export const authService = {
-  async login(email: string, password: string): Promise<AdminSession> {
-    await latency(600)
-    if (email.trim().toLowerCase() !== DEMO_ADMIN.email || password !== DEMO_ADMIN.password)
-      throw new ApiError('Incorrect email or password. Use the demo credentials shown below.', 401)
-    const session = { email: DEMO_ADMIN.email, name: DEMO_ADMIN.name, signedInAt: new Date().toISOString() }
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session))
-    return session
+  /**
+   * Step 1: sends an OTP. Works for both new and existing numbers.
+   * purpose 'sellerSignup' starts (or continues) a seller application; 'sellerLogin' is for existing sellers only.
+   */
+  sendOtp: (mobile: string, purpose: OtpPurpose = 'customerLogin') =>
+    apiClient.post<OtpChallenge>('/auth/otp/send', { mobile, purpose }, noRetry),
+
+  /** Step 2: verifies the OTP. A new number gets an account automatically (user.isNewUser); seller purposes also create the seller account. */
+  async verifyOtp(mobile: string, requestId: string, otp: string, purpose: OtpPurpose = 'customerLogin'): Promise<SessionUser> {
+    return signIn(await apiClient.post<AuthResponse>('/auth/otp/verify', { mobile, purpose, requestId, otp }, noRetry))
   },
-  logout() {
-    localStorage.removeItem(SESSION_KEY)
+
+  /** Admin step 1: email + password. Sends an OTP to the admin's registered mobile. */
+  adminLogin: (email: string, password: string) =>
+    apiClient.post<OtpChallenge>('/auth/admin/login', { email, password }, noRetry),
+
+  /** Admin step 2: the OTP from the registered mobile. */
+  async adminVerifyOtp(requestId: string, otp: string): Promise<SessionUser> {
+    return signIn(await apiClient.post<AuthResponse>('/auth/admin/login/verify-otp', { requestId, otp }, noRetry))
   },
-  current(): AdminSession | null {
+
+  /** Signs out on the server (revokes the refresh cookie) and clears the in-memory session. */
+  async logout(allDevices = false): Promise<void> {
     try {
-      const raw = localStorage.getItem(SESSION_KEY)
-      return raw ? (JSON.parse(raw) as AdminSession) : null
-    } catch {
-      return null
+      await apiClient.post<void>('/auth/logout', undefined, { ...noRetry, query: { allDevices } })
+    } finally {
+      tokenStore.clear()
     }
+  },
+
+  /** Called once at start-up: restores the session from the refresh cookie, if there is one. */
+  async restore(): Promise<void> {
+    if (!(await apiClient.refreshSession())) tokenStore.clear()
   },
 }

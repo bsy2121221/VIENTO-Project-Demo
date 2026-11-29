@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Boxes, ExternalLink, LayoutDashboard, LayoutGrid, LogOut, Menu, Package, RotateCcw, ShoppingCart, Store, X } from 'lucide-react'
-import { ConfirmDialog, Logo } from '@/components/ui'
+import { ConfirmDialog, Logo, PageLoader } from '@/components/ui'
 import { useAdminAuth } from '@/context/AdminAuthContext'
 import { useStore } from '@/context/StoreContext'
 import { useToast } from '@/context/ToastContext'
@@ -9,8 +9,9 @@ import { stockLevel } from '@/components/ui'
 import { cn } from '@/lib/format'
 
 export function RequireAdmin({ children }: { children: React.ReactNode }) {
-  const { session } = useAdminAuth()
+  const { session, loading } = useAdminAuth()
   const location = useLocation()
+  if (loading) return <PageLoader label="Checking your session…" />
   if (!session) return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />
   return <>{children}</>
 }
@@ -109,9 +110,14 @@ export default function AdminLayout() {
               <p className="text-xs text-slate-500">{session?.email}</p>
             </div>
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-navy-900 text-sm font-bold text-gold-300" aria-hidden>
-              DA
+              {(session?.name ?? 'A')
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((w) => w[0]!.toUpperCase())
+                .join('')}
             </span>
-            <button onClick={logout} className="btn btn-ghost btn-sm" aria-label="Sign out">
+            <button onClick={() => void logout()} className="btn btn-ghost btn-sm" aria-label="Sign out">
               <LogOut className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Sign out</span>
             </button>
           </div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronDown, LogIn, LogOut, Mail, MapPin, Menu, Phone, Receipt, Search, ShieldCheck, ShoppingBag, Store, Truck, User, UserPlus, X } from 'lucide-react'
+import { ChevronDown, LogIn, LogOut, Mail, MapPin, Menu, Phone, Receipt, Search, ShieldCheck, ShoppingBag, Store, Truck, User, UserCog, X } from 'lucide-react'
 import { Logo } from '@/components/ui'
 import { useCart } from '@/context/CartContext'
 import { useCustomerAuth } from '@/context/CustomerAuthContext'
@@ -8,6 +8,9 @@ import { useToast } from '@/context/ToastContext'
 import { CategoryIcon, tint } from '@/components/marketplace'
 import { useCatalog } from '@/context/StoreContext'
 import { cn } from '@/lib/format'
+import { homeFor } from '@/lib/sessionHome'
+import { useSession } from '@/lib/tokenStore'
+import { authService } from '@/services/authService'
 
 const ANNOUNCEMENTS = ['Free shipping on orders above ₹2,000', 'Cash on delivery available', '7-day easy returns', 'Now open for sellers: list your products on VIENTo', 'Shop 10+ categories from trusted sellers']
 
@@ -17,6 +20,8 @@ const NAV = [
 ]
 
 const ACCOUNT_LINKS = [
+  { to: '/account/profile', label: 'My Profile', icon: UserCog },
+  { to: '/account/addresses', label: 'My Addresses', icon: MapPin },
   { to: '/orders', label: 'My Orders', icon: Receipt },
   { to: '/track', label: 'Track Order', icon: Truck },
 ]
@@ -30,7 +35,11 @@ const initials = (name: string) =>
     .join('')
 
 function AccountMenu() {
-  const { user, logout } = useCustomerAuth()
+  const { user: customer, logout } = useCustomerAuth()
+  const session = useSession()
+  // Sellers / admins are signed in too, even without the Customer role: show their dashboard link.
+  const home = homeFor(session.user)
+  const user = customer ?? (home && session.user ? { name: session.user.displayName, email: session.user.email ?? '', phone: session.user.mobile } : null)
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
@@ -53,11 +62,11 @@ function AccountMenu() {
     }
   }, [open])
 
-  const signOut = () => {
-    logout()
+  const signOut = async () => {
     setOpen(false)
+    await (customer ? logout() : authService.logout())
     toast.success('Signed out', 'See you again soon.')
-    if (location.pathname.startsWith('/orders')) navigate('/')
+    if (location.pathname.startsWith('/orders') || location.pathname.startsWith('/account')) navigate('/')
   }
 
   const item = 'flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-navy-900 transition hover:bg-slate-50 focus:bg-slate-50 focus:outline-none'
@@ -95,10 +104,15 @@ function AccountMenu() {
           <>
             <div className="border-b border-slate-100 bg-slate-50/70 px-4 py-3">
               <p className="truncate text-sm font-bold text-navy-900">{user.name}</p>
-              <p className="truncate text-xs text-slate-500">{user.email}</p>
+              <p className="truncate text-xs text-slate-500">{user.email || `+91 ${user.phone}`}</p>
             </div>
             <div className="py-1">
-              {ACCOUNT_LINKS.map(({ to, label, icon: Icon }) => (
+              {home && (
+                <Link to={home} role="menuitem" className={cn(item, 'font-bold text-fuchsia-700')}>
+                  <ShieldCheck className="h-4 w-4" aria-hidden /> {home === '/admin' ? 'Admin panel' : home === '/seller/dashboard' ? 'Seller dashboard' : 'My seller application'}
+                </Link>
+              )}
+              {customer && ACCOUNT_LINKS.map(({ to, label, icon: Icon }) => (
                 <Link key={to} to={to} role="menuitem" className={item}>
                   <Icon className="h-4 w-4 text-slate-400" aria-hidden /> {label}
                 </Link>
@@ -108,20 +122,17 @@ function AccountMenu() {
         ) : (
           <div className="space-y-2 p-4">
             <p className="text-sm font-bold text-navy-900">Welcome to VIENTo</p>
-            <p className="text-xs text-slate-500">Sign in to see your orders and track deliveries.</p>
+            <p className="text-xs text-slate-500">Sign in with your mobile number to see your orders and saved addresses.</p>
             <div className="flex gap-2 pt-1">
               <Link to="/login" state={{ from: location.pathname + location.search }} role="menuitem" className="btn btn-primary btn-sm flex-1">
-                <LogIn className="h-4 w-4" aria-hidden /> Sign in
-              </Link>
-              <Link to="/register" state={{ from: location.pathname + location.search }} role="menuitem" className="btn btn-outline btn-sm flex-1">
-                <UserPlus className="h-4 w-4" aria-hidden /> Join
+                <LogIn className="h-4 w-4" aria-hidden /> Sign in / Join
               </Link>
             </div>
           </div>
         )}
         {user && (
           <div className="border-t border-slate-100 py-1">
-            <button type="button" role="menuitem" onClick={signOut} className={cn(item, 'w-full text-red-600')}>
+            <button type="button" role="menuitem" onClick={() => void signOut()} className={cn(item, 'w-full text-red-600')}>
               <LogOut className="h-4 w-4" aria-hidden /> Sign out
             </button>
           </div>

@@ -14,15 +14,9 @@ const KEYS = {
 /** Every key the demo "database" owns, so other tabs can tell when to resync. */
 export const DB_KEYS: readonly string[] = Object.values(KEYS)
 
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    public status = 400,
-  ) {
-    super(message)
-    this.name = 'ApiError'
-  }
-}
+// Shared with the real API client so pages handle mock and API errors the same way.
+import { ApiError } from '@/lib/apiError'
+export { ApiError }
 
 const read = <T>(key: string): T | null => {
   try {
