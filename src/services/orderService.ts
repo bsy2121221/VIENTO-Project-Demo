@@ -1,6 +1,6 @@
 // Future API mapping:
 //   list()                      GET   /api/orders                (admin)
-//   place(request)              POST  /api/orders                (stock is validated & reserved server-side)
+//   place(request)              POST  /api/orders                (Phase 4: stock reserved and orders placed server-side)
 //   track(orderNumber, email)   GET   /api/orders/track?number=&email=
 //   updateStatus(id, status)    PATCH /api/orders/{id}/status
 //   updatePayment(id, status)   PATCH /api/orders/{id}/payment
@@ -9,6 +9,7 @@ import { ORDER_STATUSES } from '@/types'
 import { addDays, calcShipping } from '@/lib/format'
 import { statusNote } from '@/data/seed'
 import { ApiError, db, latency, newId } from './mockDb'
+import { catalogService } from './catalogService'
 
 const generateOrderNumber = (existing: Order[]) => {
   let candidate = ''
@@ -25,29 +26,31 @@ export const orderService = {
   },
 
   async place(request: PlaceOrderRequest): Promise<Order> {
-    await latency(900)
+    await latency(600)
     if (request.items.length === 0) throw new ApiError('Your cart is empty.')
-    const products = db.getProducts()
-    const sellers = db.getSellers()
 
+    // Current price and stock come from the catalogue API. Stock is not reserved or reduced yet: that is the
+    // server-side checkout of Phase 4 (inventory.usp_Stock_Reserve + ordering.usp_Order_Place).
+    const variants = await catalogService.variants(request.items.map((i) => i.variantId))
     const items = request.items.map((line) => {
-      const product = products.find((p) => p.id === line.productId)
-      const seller = sellers.find((s) => s.id === product?.sellerId)
-      if (!product || !product.isActive || seller?.status !== 'approved') throw new ApiError('One of the products in your cart is no longer available.', 409)
-      if (line.quantity > product.stock)
-        throw new ApiError(`Only ${product.stock} unit(s) of ${product.name} are available.`, 409)
-      return { productId: product.id, name: product.name, sku: product.sku, image: product.images[0] ?? '', unitPrice: product.price, quantity: line.quantity, sellerId: seller.id, sellerName: seller.shopName }
+      const v = variants.find((x) => x.variantId === line.variantId)
+      if (!v || !v.isPurchasable) throw new ApiError('One of the products in your cart is no longer available.', 409)
+      if (line.quantity > v.available) throw new ApiError(`Only ${v.available} unit(s) of ${v.productName} are available.`, 409)
+      return {
+        productId: String(v.variantId),
+        productSlug: v.productSlug,
+        variantText: v.variantText,
+        name: v.productName,
+        sku: v.sku,
+        image: v.imageUrl ?? '',
+        unitPrice: v.sellingPrice,
+        quantity: line.quantity,
+        sellerId: v.seller.slug,
+        sellerName: v.seller.name,
+      }
     })
 
-    // Reduce demo inventory.
     const now = new Date().toISOString()
-    db.saveProducts(
-      products.map((p) => {
-        const line = request.items.find((i) => i.productId === p.id)
-        return line ? { ...p, stock: p.stock - line.quantity, updatedAt: now } : p
-      }),
-    )
-
     const orders = db.getOrders()
     const subtotal = items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0)
     const shipping = calcShipping(subtotal)

@@ -41,7 +41,7 @@ const validate = (f: FormState): Errors => {
 
 export default function CheckoutPage() {
   const cart = useCart()
-  const { placeOrder, loading } = useStore()
+  const { placeOrder } = useStore()
   const toast = useToast()
   const navigate = useNavigate()
   const { user } = useCustomerAuth()
@@ -53,7 +53,7 @@ export default function CheckoutPage() {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
 
-  if (loading) return <PageLoader label="Preparing checkout…" />
+  if (cart.loading && cart.lines.length === 0) return <PageLoader label="Preparing checkout…" />
 
   if (cart.lines.length === 0 && !submitting)
     return (
@@ -104,7 +104,7 @@ export default function CheckoutPage() {
     try {
       const order = await placeOrder({
         customer: { ...form, phone: form.phone.replace(/[\s-]/g, ''), addressLine2: form.addressLine2 || undefined },
-        items: cart.lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })),
+        items: cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
         paymentMethod: payment,
       })
       navigate(`/order-confirmation/${order.orderNumber}`, { replace: true })
@@ -216,14 +216,17 @@ export default function CheckoutPage() {
         <aside className="card h-fit p-6 lg:sticky lg:top-28" aria-label="Order summary">
           <h2 className="text-lg font-bold">Order summary</h2>
           <ul className="mt-5 divide-y divide-slate-100">
-            {cart.lines.map(({ product, quantity }) => (
-              <li key={product.id} className="flex items-center gap-3 py-3">
+            {cart.lines.map(({ item: product, quantity, variantId }) => (
+              <li key={variantId} className="flex items-center gap-3 py-3">
                 <div className="relative shrink-0">
-                  <ProductImage src={product.images[0]} alt="" className="h-14 w-14 rounded-lg" />
+                  <ProductImage src={product.imageUrl} alt="" className="h-14 w-14 rounded-lg" />
                   <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-navy-900 px-1 text-[10px] font-bold text-white">{quantity}</span>
                 </div>
-                <p className="min-w-0 flex-1 text-sm font-medium text-navy-900">{product.name}</p>
-                <p className="text-sm font-semibold whitespace-nowrap">{formatPrice(product.price * quantity)}</p>
+                <p className="min-w-0 flex-1 text-sm font-medium text-navy-900">
+                  {product.productName}
+                  {product.variantText && <span className="block text-xs font-normal text-slate-500">{product.variantText}</span>}
+                </p>
+                <p className="text-sm font-semibold whitespace-nowrap">{formatPrice(product.sellingPrice * quantity)}</p>
               </li>
             ))}
           </ul>

@@ -1,20 +1,44 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowRight, IndianRupee, LayoutGrid, Package, ShoppingCart, Store, TrendingUp } from 'lucide-react'
 import { AdminPageHeader } from '@/components/layout/AdminLayout'
 import SalesChart, { type MonthPoint } from '@/components/admin/SalesChart'
-import { ErrorState, OrderStatusBadge, PageLoader, PaymentBadge, ProductImage, StockBadge, stockLevel } from '@/components/ui'
-import { useStore } from '@/context/StoreContext'
+import { ErrorState, OrderStatusBadge, PageLoader, PaymentBadge, ProductImage } from '@/components/ui'
+import { useCatalog, useStore } from '@/context/StoreContext'
 import { MOCK_MONTHLY_REVENUE } from '@/data/seed'
 import { cn, formatDate, formatPrice } from '@/lib/format'
+import { adminCatalogService } from '@/services/catalogService'
+import { adminSellerService } from '@/services/adminSellerService'
+import type { SellerStatus } from '@/services/sellerOnboardingService'
+import type { ProductStatus, StockItem, StockSummary } from '@/types/catalog'
+import { StockLevelBadge } from './InventoryPage'
+
+/** Catalogue and seller numbers come from the API; each call may fail on its own (e.g. a missing permission). */
+function useCatalogStats() {
+  const [productCounts, setProductCounts] = useState<Record<ProductStatus, number> | null>(null)
+  const [stock, setStock] = useState<StockSummary | null>(null)
+  const [lowStock, setLowStock] = useState<StockItem[] | null>(null)
+  const [sellerCounts, setSellerCounts] = useState<Record<SellerStatus, number> | null>(null)
+  useEffect(() => {
+    adminCatalogService.productCounts().then(setProductCounts).catch(() => setProductCounts(null))
+    adminCatalogService.inventorySummary().then(setStock).catch(() => setStock(null))
+    adminCatalogService
+      .inventory({ filter: 'low', pageSize: 6, sortBy: 'available', sortDir: 'asc' })
+      .then((p) => setLowStock(p.items))
+      .catch(() => setLowStock([]))
+    adminSellerService.counts().then(setSellerCounts).catch(() => setSellerCounts(null))
+  }, [])
+  return { productCounts, stock, lowStock, sellerCounts }
+}
 
 export default function DashboardPage() {
-  const { products, orders, sellers, categories, loading, error, reload } = useStore()
+  const { orders, loading, error, reload } = useStore()
+  const { categories } = useCatalog()
+  const { productCounts, stock, lowStock, sellerCounts } = useCatalogStats()
 
   const stats = useMemo(() => {
     const revenueOrders = orders.filter((o) => o.paymentStatus !== 'Refunded' && o.paymentStatus !== 'Failed')
     const revenue = revenueOrders.reduce((s, o) => s + o.total, 0)
-    const lowStock = products.filter((p) => stockLevel(p) !== 'in')
     const now = new Date()
     const months: MonthPoint[] = MOCK_MONTHLY_REVENUE.map((base, i) => {
       const d = new Date(now.getFullYear(), now.getMonth() - (MOCK_MONTHLY_REVENUE.length - 1 - i), 1)
@@ -29,53 +53,90 @@ export default function DashboardPage() {
       }
     })
     const avgOrder = revenueOrders.length ? revenue / revenueOrders.length : 0
-    return { revenue, lowStock, months, avgOrder, pending: orders.filter((o) => o.status !== 'Delivered').length }
-  }, [products, orders])
+    return { revenue, months, avgOrder, pending: orders.filter((o) => o.status !== 'Delivered').length }
+  }, [orders])
 
   if (error) return <ErrorState message={error} onRetry={reload} />
   if (loading) return <PageLoader label="Loading dashboard…" />
 
-  const pendingSellers = sellers.filter((s) => s.status === 'pending').length
+  const n = (v: number | undefined) => (v === undefined ? '-' : v.toLocaleString('en-IN'))
+  const totalProducts = productCounts ? Object.values(productCounts).reduce((a, b) => a + b, 0) : undefined
+  const pendingProducts = productCounts?.pending ?? 0
+  const pendingSellers = sellerCounts ? sellerCounts.submitted + sellerCounts.underReview : 0
+  const lowCount = stock ? stock.lowStockCount + stock.outOfStockCount : undefined
+
   const tiles = [
-    { label: 'Total products', value: String(products.length), sub: `${products.filter((p) => p.isActive).length} active in store`, icon: Package, to: '/admin/products' },
-    { label: 'Total orders', value: String(orders.length), sub: `${stats.pending} awaiting delivery`, icon: ShoppingCart, to: '/admin/orders' },
-    { label: 'Demo revenue', value: formatPrice(stats.revenue), sub: `Avg. order ${formatPrice(stats.avgOrder)}`, icon: IndianRupee, to: '/admin/orders' },
+    {
+      label: 'Products',
+      value: n(totalProducts),
+      sub: productCounts ? `${productCounts.live} live${pendingProducts ? ` · ${pendingProducts} waiting for approval` : ''}` : 'Needs the catalog.approve permission',
+      icon: Package,
+      to: '/admin/products',
+      warn: pendingProducts > 0,
+    },
+    { label: 'Total orders (demo)', value: String(orders.length), sub: `${stats.pending} awaiting delivery`, icon: ShoppingCart, to: '/admin/orders' },
+    { label: 'Demo revenue', value: formatPrice(stats.revenue), sub: `Avg. order ${formatPrice(stats.avgOrder)} · real orders arrive in Phase 4`, icon: IndianRupee, to: '/admin/orders' },
     {
       label: 'Active sellers',
-      value: String(sellers.filter((s) => s.status === 'approved').length),
-      sub: pendingSellers ? `${pendingSellers} application${pendingSellers === 1 ? '' : 's'} to review` : 'No pending applications',
+      value: n(sellerCounts?.approved),
+      sub: !sellerCounts ? 'Needs the sellers.review permission' : pendingSellers ? `${pendingSellers} application${pendingSellers === 1 ? '' : 's'} to review` : 'No pending applications',
       icon: Store,
       to: '/admin/sellers',
       warn: pendingSellers > 0,
     },
     {
       label: 'Categories',
-      value: String(categories.filter((c) => c.isActive).length),
-      sub: `${categories.filter((c) => c.isActive && products.some((p) => p.categoryId === c.id)).length} with products listed`,
+      value: String(categories.length),
+      sub: `${categories.filter((c) => c.liveProductCount > 0).length} with live products`,
       icon: LayoutGrid,
       to: '/admin/categories',
     },
-    { label: 'Low-stock products', value: String(stats.lowStock.length), sub: stats.lowStock.length ? 'Needs restocking' : 'All stock healthy', icon: AlertTriangle, to: '/admin/inventory', warn: stats.lowStock.length > 0 },
+    {
+      label: 'Low or out of stock',
+      value: n(lowCount),
+      sub: !stock ? 'Needs the catalog.approve permission' : lowCount ? `${stock.outOfStockCount} out of stock · ${stock.variantCount} variants tracked` : 'All stock healthy',
+      icon: AlertTriangle,
+      to: '/admin/inventory',
+      warn: (lowCount ?? 0) > 0,
+    },
   ]
+
+  const banner = (to: string, Icon: typeof Store, text: React.ReactNode) => (
+    <Link to={to} className="mb-4 flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 transition hover:bg-amber-100">
+      <Icon className="h-5 w-5 shrink-0 text-amber-600" aria-hidden />
+      <span className="flex-1">{text}</span>
+      <span className="inline-flex items-center gap-1 font-semibold">
+        Review <ArrowRight className="h-4 w-4" aria-hidden />
+      </span>
+    </Link>
+  )
 
   return (
     <>
-      <AdminPageHeader title="Dashboard" description="Overview of the VIENTo marketplace demo. All figures are sample data." />
+      <AdminPageHeader title="Dashboard" description="Products, stock and sellers are live data. Orders and revenue are still demo data until Phase 4 (checkout)." />
 
-      {pendingSellers > 0 && (
-        <Link to="/admin/sellers" className="mb-4 flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 transition hover:bg-amber-100">
-          <Store className="h-5 w-5 shrink-0 text-amber-600" aria-hidden />
-          <span className="flex-1">
+      {pendingProducts > 0 &&
+        banner(
+          '/admin/products',
+          Package,
+          <>
+            <strong>
+              {pendingProducts} product{pendingProducts === 1 ? '' : 's'}
+            </strong>{' '}
+            waiting for approval.
+          </>,
+        )}
+      {pendingSellers > 0 &&
+        banner(
+          '/admin/sellers',
+          Store,
+          <>
             <strong>
               {pendingSellers} seller application{pendingSellers === 1 ? '' : 's'}
             </strong>{' '}
             waiting for review.
-          </span>
-          <span className="inline-flex items-center gap-1 font-semibold">
-            Review <ArrowRight className="h-4 w-4" aria-hidden />
-          </span>
-        </Link>
-      )}
+          </>,
+        )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {tiles.map((t) => (
@@ -99,7 +160,7 @@ export default function DashboardPage() {
               <h2 id="sales-heading" className="flex items-center gap-2 text-base font-bold">
                 <TrendingUp className="h-4 w-4 text-navy-600" aria-hidden /> Sales overview
               </h2>
-              <p className="text-xs text-slate-500">Monthly revenue, last 6 months · sample data</p>
+              <p className="text-xs text-slate-500">Monthly revenue, last 6 months · demo data until Phase 4</p>
             </div>
           </div>
           <SalesChart data={stats.months} />
@@ -111,21 +172,26 @@ export default function DashboardPage() {
               Low-stock alerts
             </h2>
             <Link to="/admin/inventory" className="text-xs font-semibold text-navy-700 hover:underline">
-              Manage
+              View all
             </Link>
           </div>
-          {stats.lowStock.length === 0 ? (
-            <p className="mt-6 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-700">All products are above their low-stock threshold.</p>
+          {lowStock === null ? (
+            <p className="mt-6 text-sm text-slate-500">Loading…</p>
+          ) : lowStock.length === 0 ? (
+            <p className="mt-6 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-700">All variants are above their low-stock alert level.</p>
           ) : (
             <ul className="mt-4 divide-y divide-slate-100">
-              {stats.lowStock.map((p) => (
-                <li key={p.id} className="flex items-center gap-3 py-3">
-                  <ProductImage src={p.images[0]} alt="" className="h-10 w-10 rounded-lg" />
+              {lowStock.map((s) => (
+                <li key={s.variantId} className="flex items-center gap-3 py-3">
+                  <ProductImage src={s.imageUrl} alt="" className="h-10 w-10 rounded-lg" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-navy-900">{p.name}</p>
-                    <p className="text-xs text-slate-500">Threshold: {p.lowStockThreshold}</p>
+                    <p className="truncate text-sm font-medium text-navy-900">{s.productName}</p>
+                    <p className="truncate text-xs text-slate-500">
+                      {s.variantText ? `${s.variantText} · ` : ''}
+                      {s.available} left · {s.seller?.name}
+                    </p>
                   </div>
-                  <StockBadge product={p} />
+                  <StockLevelBadge available={s.available} threshold={s.lowStockThreshold} />
                 </li>
               ))}
             </ul>
@@ -136,7 +202,7 @@ export default function DashboardPage() {
       <section className="card mt-6 overflow-hidden" aria-labelledby="recent-heading">
         <div className="flex items-center justify-between px-6 py-4">
           <h2 id="recent-heading" className="text-base font-bold">
-            Recent orders
+            Recent orders <span className="demo-badge ml-1 align-middle">Demo</span>
           </h2>
           <Link to="/admin/orders" className="inline-flex items-center gap-1 text-xs font-semibold text-navy-700 hover:underline">
             View all <ArrowRight className="h-3.5 w-3.5" aria-hidden />

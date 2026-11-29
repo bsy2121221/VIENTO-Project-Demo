@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom'
 import { AlertTriangle, ArrowLeft, ArrowRight, ShieldCheck, ShoppingBag, Trash2, X } from 'lucide-react'
 import { Breadcrumbs, ConfirmDialog, EmptyState, PageLoader, ProductImage, QuantitySelector, StockBadge } from '@/components/ui'
 import { useCart } from '@/context/CartContext'
-import { useStore } from '@/context/StoreContext'
 import { useToast } from '@/context/ToastContext'
 import { FREE_SHIPPING_THRESHOLD, formatPrice } from '@/lib/format'
 
@@ -31,12 +30,11 @@ export function OrderSummary({ subtotal, shipping, total, children }: { subtotal
 
 export default function CartPage() {
   const cart = useCart()
-  const { loading } = useStore()
   const toast = useToast()
   const navigate = useNavigate()
   const [confirmClear, setConfirmClear] = useState(false)
 
-  if (loading) return <PageLoader label="Loading your cart…" />
+  if (cart.loading && cart.lines.length === 0) return <PageLoader label="Loading your cart…" />
 
   return (
     <div className="container-page py-8">
@@ -70,38 +68,41 @@ export default function CartPage() {
         <div className="mt-8 grid gap-8 lg:grid-cols-3">
           <section className="lg:col-span-2" aria-label="Cart items">
             <div className="card divide-y divide-slate-100">
-              {cart.lines.map(({ product, quantity }) => (
-                <div key={product.id} className="flex gap-4 p-5 sm:gap-6">
-                  <Link to={`/products/${product.slug}`} className="shrink-0 overflow-hidden rounded-xl bg-slate-50">
-                    <ProductImage src={product.images[0]} alt={product.name} className="h-24 w-24 sm:h-28 sm:w-28" />
+              {cart.lines.map(({ item: product, quantity, variantId }) => (
+                <div key={variantId} className="flex gap-4 p-5 sm:gap-6">
+                  <Link to={`/products/${product.productSlug}`} className="shrink-0 overflow-hidden rounded-xl bg-slate-50">
+                    <ProductImage src={product.imageUrl} alt={product.productName} className="h-24 w-24 sm:h-28 sm:w-28" />
                   </Link>
                   <div className="flex min-w-0 flex-1 flex-col">
                     <div className="flex items-start justify-between gap-4">
                       <div className="min-w-0">
-                        <Link to={`/products/${product.slug}`} className="font-bold text-navy-900 hover:text-navy-600">
-                          {product.name}
+                        <Link to={`/products/${product.productSlug}`} className="font-bold text-navy-900 hover:text-navy-600">
+                          {product.productName}
                         </Link>
-                        <p className="mt-0.5 text-xs text-slate-500">SKU {product.sku}</p>
-                        <p className="mt-1 text-sm text-slate-600">{formatPrice(product.price)} each</p>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {product.variantText && <span className="font-semibold text-slate-700">{product.variantText} · </span>}SKU {product.sku}
+                          {product.seller.name && <> · Sold by {product.seller.name}</>}
+                        </p>
+                        <p className="mt-1 text-sm text-slate-600">{formatPrice(product.sellingPrice)} each</p>
                       </div>
-                      <p className="font-display text-lg font-extrabold whitespace-nowrap text-navy-900">{formatPrice(product.price * quantity)}</p>
+                      <p className="font-display text-lg font-extrabold whitespace-nowrap text-navy-900">{formatPrice(product.sellingPrice * quantity)}</p>
                     </div>
                     <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-4">
                       <div className="flex items-center gap-3">
-                        <QuantitySelector size="sm" value={quantity} max={product.stock} onChange={(q) => cart.setQuantity(product.id, q)} label={`Quantity for ${product.name}`} />
-                        <StockBadge product={product} />
+                        <QuantitySelector size="sm" value={quantity} max={product.available} onChange={(q) => cart.setQuantity(variantId, q)} label={`Quantity for ${product.productName}`} />
+                        <StockBadge product={{ stock: product.available, lowStockThreshold: 5 }} />
                       </div>
                       <button
                         className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-red-600"
                         onClick={() => {
-                          cart.remove(product.id)
-                          toast.info('Removed from cart', product.name)
+                          cart.remove(variantId)
+                          toast.info('Removed from cart', product.productName)
                         }}
                       >
                         <Trash2 className="h-4 w-4" aria-hidden /> Remove
                       </button>
                     </div>
-                    {quantity >= product.stock && <p className="mt-2 text-xs text-amber-700">Maximum available demo stock reached.</p>}
+                    {quantity >= product.available && <p className="mt-2 text-xs text-amber-700">Maximum available stock reached.</p>}
                   </div>
                 </div>
               ))}

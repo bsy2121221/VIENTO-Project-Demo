@@ -1,8 +1,14 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ImageOff, Loader2, Minus, Plus, X } from 'lucide-react'
-import type { OrderStatus, PaymentStatus, Product } from '@/types'
+import type { OrderStatus, PaymentStatus } from '@/types'
 import { cn } from '@/lib/format'
+
+/** Anything with a stock quantity and a low-stock alert level (a variant, a stock row). */
+export interface StockInfo {
+  stock: number
+  lowStockThreshold: number
+}
 
 /* ---------- Brand ---------- */
 export function Logo({ light = false, className }: { light?: boolean; className?: string }) {
@@ -89,10 +95,10 @@ export function ProductImage({ src, alt, className }: { src?: string; alt: strin
 }
 
 export type StockLevel = 'in' | 'low' | 'out'
-export const stockLevel = (p: Pick<Product, 'stock' | 'lowStockThreshold'>): StockLevel =>
+export const stockLevel = (p: StockInfo): StockLevel =>
   p.stock <= 0 ? 'out' : p.stock <= p.lowStockThreshold ? 'low' : 'in'
 
-export function StockBadge({ product, showCount = false }: { product: Pick<Product, 'stock' | 'lowStockThreshold'>; showCount?: boolean }) {
+export function StockBadge({ product, showCount = false }: { product: StockInfo; showCount?: boolean }) {
   const level = stockLevel(product)
   const styles = {
     in: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
@@ -105,7 +111,7 @@ export function StockBadge({ product, showCount = false }: { product: Pick<Produ
     <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset', styles)}>
       <span className={cn('h-1.5 w-1.5 rounded-full', dot)} aria-hidden />
       {text}
-      {showCount && level === 'in' && <span className="text-emerald-600/80">· {product.stock} units (demo)</span>}
+      {showCount && level === 'in' && <span className="text-emerald-600/80">· {product.stock} units</span>}
     </span>
   )
 }

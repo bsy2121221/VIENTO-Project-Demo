@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { Boxes, ExternalLink, LayoutDashboard, LayoutGrid, LogOut, Menu, Package, RotateCcw, ShoppingCart, Store, X } from 'lucide-react'
+import { Boxes, ExternalLink, LayoutDashboard, LayoutGrid, LogOut, Menu, Package, RotateCcw, ShoppingCart, SlidersHorizontal, Store, X } from 'lucide-react'
 import { ConfirmDialog, Logo, PageLoader } from '@/components/ui'
 import { useAdminAuth } from '@/context/AdminAuthContext'
 import { useStore } from '@/context/StoreContext'
 import { useToast } from '@/context/ToastContext'
-import { stockLevel } from '@/components/ui'
+import { adminCatalogService } from '@/services/catalogService'
+import { adminSellerService } from '@/services/adminSellerService'
 import { cn } from '@/lib/format'
 
 export function RequireAdmin({ children }: { children: React.ReactNode }) {
@@ -18,7 +19,7 @@ export function RequireAdmin({ children }: { children: React.ReactNode }) {
 
 export default function AdminLayout() {
   const { session, logout } = useAdminAuth()
-  const { products, orders, sellers, resetDemo } = useStore()
+  const { orders, resetDemo } = useStore()
   const toast = useToast()
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -29,16 +30,28 @@ export default function AdminLayout() {
     setMobileOpen(false)
   }, [location.pathname])
 
-  const lowStock = products.filter((p) => stockLevel(p) !== 'in').length
+  // Badge counts from the API, refreshed on every page change. Errors (e.g. 403 for a missing permission) just hide the badge.
+  const [badges, setBadges] = useState<{ products?: number; sellers?: number; lowStock?: number }>({})
+  useEffect(() => {
+    let cancelled = false
+    const set = (patch: typeof badges) => !cancelled && setBadges((b) => ({ ...b, ...patch }))
+    adminCatalogService.productCounts().then((c) => set({ products: c.pending })).catch(() => set({ products: undefined }))
+    adminSellerService.counts().then((c) => set({ sellers: c.submitted + c.underReview })).catch(() => set({ sellers: undefined }))
+    adminCatalogService.inventorySummary().then((s) => set({ lowStock: s.lowStockCount + s.outOfStockCount })).catch(() => set({ lowStock: undefined }))
+    return () => {
+      cancelled = true
+    }
+  }, [location.pathname])
+
   const openOrders = orders.filter((o) => o.status !== 'Delivered').length
-  const pendingSellers = sellers.filter((s) => s.status === 'pending').length
 
   const NAV = [
     { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
-    { to: '/admin/products', label: 'Products', icon: Package },
+    { to: '/admin/products', label: 'Products', icon: Package, badge: badges.products || undefined },
     { to: '/admin/categories', label: 'Categories', icon: LayoutGrid },
-    { to: '/admin/sellers', label: 'Sellers', icon: Store, badge: pendingSellers || undefined },
-    { to: '/admin/inventory', label: 'Inventory', icon: Boxes, badge: lowStock || undefined },
+    { to: '/admin/attributes', label: 'Attributes & Brands', icon: SlidersHorizontal },
+    { to: '/admin/sellers', label: 'Sellers', icon: Store, badge: badges.sellers || undefined },
+    { to: '/admin/inventory', label: 'Inventory', icon: Boxes, badge: badges.lowStock || undefined },
     { to: '/admin/orders', label: 'Orders', icon: ShoppingCart, badge: openOrders || undefined },
   ]
 
@@ -47,7 +60,7 @@ export default function AdminLayout() {
     await resetDemo()
     setResetting(false)
     setConfirmReset(false)
-    toast.success('Demo data restored', 'Products, categories, sellers, orders and carts are back to their original state.')
+    toast.success('Demo orders restored', 'The sample orders are back and the cart in this browser is empty. Products, categories and sellers are unchanged.')
   }
 
   const sidebar = (
@@ -72,7 +85,7 @@ export default function AdminLayout() {
       </nav>
       <div className="space-y-2 border-t border-white/10 p-4">
         <button onClick={() => setConfirmReset(true)} className="flex w-full items-center gap-3 rounded-lg border border-gold-400/30 px-3 py-2.5 text-sm font-semibold text-gold-300 transition hover:bg-gold-400/10">
-          <RotateCcw className="h-4 w-4" aria-hidden /> Reset Demo Data
+          <RotateCcw className="h-4 w-4" aria-hidden /> Reset Demo Orders
         </button>
         <Link to="/" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-navy-200 hover:bg-white/5 hover:text-white">
           <ExternalLink className="h-4 w-4" aria-hidden /> View storefront
@@ -102,7 +115,7 @@ export default function AdminLayout() {
             <Menu className="h-5 w-5" />
           </button>
           <p className="hidden text-sm text-slate-500 sm:block">
-            <span className="demo-badge mr-2">Demo</span>All revenue, orders, customers and inventory are sample data.
+            <span className="demo-badge mr-2">Demo</span>Orders and revenue are sample data until Phase 4. Products, stock and sellers are live.
           </p>
           <div className="ml-auto flex items-center gap-3">
             <div className="hidden text-right sm:block">
@@ -129,13 +142,13 @@ export default function AdminLayout() {
 
       <ConfirmDialog
         open={confirmReset}
-        title="Reset all demo data?"
+        title="Reset demo orders?"
         message={
           <>
-            This restores the original sample products, categories, sellers, inventory and orders, and clears the customer cart and order history in this browser. Use it before presenting the demo to a new client.
+            This restores the sample orders and clears the cart and order history in this browser. Products, categories, sellers and stock live in the database and are not changed.
           </>
         }
-        confirmLabel="Reset demo data"
+        confirmLabel="Reset demo orders"
         danger
         busy={resetting}
         onCancel={() => setConfirmReset(false)}

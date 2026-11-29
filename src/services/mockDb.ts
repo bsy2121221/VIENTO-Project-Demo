@@ -1,17 +1,13 @@
-// localStorage-backed "database" for the demo. In production this file is removed and
-// each service method calls the ASP.NET Core Web API endpoint noted at the top of its file.
-import type { Category, Order, Product, Seller } from '@/types'
-import { OFFICIAL_SELLER_ID, SEED_CATEGORIES, SEED_PRODUCTS, SEED_SELLERS, createSeedOrders } from '@/data/seed'
+// localStorage-backed demo store for ORDERS only. The catalogue (categories, sellers, products, stock) is served by
+// the VIENTO API since Phase 3; orders, checkout and payments move to the API in Phase 4 and this file goes away.
+import type { Order } from '@/types'
+import { createSeedOrders } from '@/data/seed'
 
 const KEYS = {
-  // Bumped to v4 when categories were consolidated into three ranges and new products were added, so existing browsers pick up the new catalogue.
-  products: 'viento.demo.v4.products',
   orders: 'viento.demo.v1.orders',
-  categories: 'viento.demo.v1.categories',
-  sellers: 'viento.demo.v1.sellers',
 } as const
 
-/** Every key the demo "database" owns, so other tabs can tell when to resync. */
+/** Every key the demo store owns, so other tabs can tell when to resync. */
 export const DB_KEYS: readonly string[] = Object.values(KEYS)
 
 // Shared with the real API client so pages handle mock and API errors the same way.
@@ -31,24 +27,11 @@ const write = (key: string, value: unknown) => {
   try {
     localStorage.setItem(key, JSON.stringify(value))
   } catch {
-    throw new ApiError('Browser storage is full. Try a smaller product image or reset the demo data.', 507)
+    throw new ApiError('Browser storage is full. Reset the demo orders and try again.', 507)
   }
 }
 
-const clone = <T>(value: T): T => structuredClone(value)
-
 export const db = {
-  getProducts(): Product[] {
-    const stored = read<Product[]>(KEYS.products)
-    // Products saved before the marketplace upgrade have no seller; they belong to the official store.
-    if (stored) return stored.map((p) => (p.sellerId ? p : { ...p, sellerId: OFFICIAL_SELLER_ID }))
-    const seeded = clone(SEED_PRODUCTS)
-    write(KEYS.products, seeded)
-    return seeded
-  },
-  saveProducts(products: Product[]) {
-    write(KEYS.products, products)
-  },
   getOrders(): Order[] {
     const stored = read<Order[]>(KEYS.orders)
     if (stored) return stored
@@ -59,31 +42,10 @@ export const db = {
   saveOrders(orders: Order[]) {
     write(KEYS.orders, orders)
   },
-  getCategories(): Category[] {
-    const stored = read<Category[]>(KEYS.categories)
-    if (stored) return stored
-    const seeded = clone(SEED_CATEGORIES)
-    write(KEYS.categories, seeded)
-    return seeded
-  },
-  saveCategories(categories: Category[]) {
-    write(KEYS.categories, categories)
-  },
-  getSellers(): Seller[] {
-    const stored = read<Seller[]>(KEYS.sellers)
-    if (stored) return stored
-    const seeded = clone(SEED_SELLERS)
-    write(KEYS.sellers, seeded)
-    return seeded
-  },
-  saveSellers(sellers: Seller[]) {
-    write(KEYS.sellers, sellers)
-  },
   reset() {
-    write(KEYS.products, clone(SEED_PRODUCTS))
     write(KEYS.orders, createSeedOrders())
-    write(KEYS.categories, clone(SEED_CATEGORIES))
-    write(KEYS.sellers, clone(SEED_SELLERS))
+    // Catalogue keys from before Phase 3 are no longer used; remove them so they do not take up storage.
+    for (const old of ['viento.demo.v4.products', 'viento.demo.v1.categories', 'viento.demo.v1.sellers', 'viento.demo.v1.cart']) localStorage.removeItem(old)
   },
 }
 
@@ -91,4 +53,3 @@ export const db = {
 export const latency = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
-

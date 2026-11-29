@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Baby, Book, Car, CookingPot, Dumbbell, Footprints, Gem, Gift, HeartPulse, House, PawPrint, Shirt, ShoppingBag, Smartphone, Sparkles, Wrench, type LucideIcon } from 'lucide-react'
-import type { Category, CategoryIcon as CategoryIconKey, Seller, SellerStatus } from '@/types'
+import type { Category, CategoryIcon as CategoryIconKey, Shop } from '@/types'
 import { cn } from '@/lib/format'
 
 export const CATEGORY_ICON_MAP: Record<CategoryIconKey, LucideIcon> = {
@@ -83,8 +83,9 @@ export const shopInitials = (name: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join('')
 
-export function SellerAvatar({ seller, size = 'md' }: { seller: Pick<Seller, 'shopName' | 'color'>; size?: 'sm' | 'md' | 'lg' }) {
+export function SellerAvatar({ seller, size = 'md' }: { seller: Pick<Shop, 'shopName' | 'color'> & { logoUrl?: string }; size?: 'sm' | 'md' | 'lg' }) {
   const box = { sm: 'h-8 w-8 text-[11px]', md: 'h-11 w-11 text-sm', lg: 'h-16 w-16 text-xl' }[size]
+  if (seller.logoUrl) return <img src={seller.logoUrl} alt="" className={cn('shrink-0 rounded-xl object-cover', box)} aria-hidden />
   return (
     <span className={cn('flex shrink-0 items-center justify-center rounded-xl font-extrabold text-white', box)} style={{ backgroundColor: seller.color }} aria-hidden>
       {shopInitials(seller.shopName)}
@@ -93,7 +94,7 @@ export function SellerAvatar({ seller, size = 'md' }: { seller: Pick<Seller, 'sh
 }
 
 /** "Sold by" link to the seller's shop page. */
-export function SoldBy({ seller, className }: { seller?: Seller; className?: string }) {
+export function SoldBy({ seller, className }: { seller?: { slug?: string; shopName?: string }; className?: string }) {
   if (!seller) return null
   return (
     <p className={cn('text-xs text-slate-500', className)}>
@@ -103,22 +104,4 @@ export function SoldBy({ seller, className }: { seller?: Seller; className?: str
       </Link>
     </p>
   )
-}
-
-const SELLER_STATUS_STYLES: Record<SellerStatus, string> = {
-  pending: 'bg-amber-50 text-amber-700 ring-amber-200',
-  approved: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  rejected: 'bg-red-50 text-red-700 ring-red-200',
-  suspended: 'bg-slate-100 text-slate-600 ring-slate-300',
-}
-
-export const SELLER_STATUS_LABELS: Record<SellerStatus, string> = {
-  pending: 'Pending review',
-  approved: 'Approved',
-  rejected: 'Rejected',
-  suspended: 'Suspended',
-}
-
-export function SellerStatusBadge({ status }: { status: SellerStatus }) {
-  return <span className={cn('inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1', SELLER_STATUS_STYLES[status])}>{SELLER_STATUS_LABELS[status]}</span>
 }

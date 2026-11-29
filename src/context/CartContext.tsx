@@ -1,11 +1,28 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { CartItem, Product } from '@/types'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { CartItem } from '@/types'
+import type { VariantLookup } from '@/types/catalog'
 import { calcShipping } from '@/lib/format'
-import { CART_KEY, DEMO_RESET_EVENT, useCatalog } from './StoreContext'
+import { catalogService } from '@/services/catalogService'
+import { CART_KEY, DEMO_RESET_EVENT } from './StoreContext'
+
+/**
+ * Browser cart (until the server cart arrives in Phase 4). It stores only variant ids and quantities; the current
+ * name, price, photo and stock always come from GET /variants, so a price change or a product going offline is
+ * reflected as soon as the cart is shown.
+ */
 
 export interface CartLine {
-  product: Product
+  variantId: number
   quantity: number
+  item: VariantLookup
+}
+
+/** What a page knows about the variant being added (enough to check stock before the cart refreshes). */
+export interface AddToCartInput {
+  variantId: number
+  name: string
+  /** Units available right now; leave out when unknown (the cart re-checks on its next refresh). */
+  available?: number
 }
 
 type AddResult = { ok: true; quantity: number } | { ok: false; message: string }
@@ -16,14 +33,18 @@ interface CartState {
   subtotal: number
   shipping: number
   total: number
-  /** Explains automatic changes made because admin stock or availability changed. */
+  /** True while the first price/stock check is running. */
+  loading: boolean
+  /** Explains automatic changes made because stock, price or availability changed. */
   notice: string | null
   dismissNotice: () => void
-  quantityOf: (productId: string) => number
-  add: (product: Product, quantity?: number) => AddResult
-  setQuantity: (productId: string, quantity: number) => void
-  remove: (productId: string) => void
+  quantityOf: (variantId: number) => number
+  add: (input: AddToCartInput, quantity?: number) => AddResult
+  setQuantity: (variantId: number, quantity: number) => void
+  remove: (variantId: number) => void
   clear: () => void
+  /** Re-checks price and stock with the API. */
+  refresh: () => Promise<void>
 }
 
 const CartContext = createContext<CartState | null>(null)
@@ -31,17 +52,19 @@ const CartContext = createContext<CartState | null>(null)
 const readCart = (): CartItem[] => {
   try {
     const parsed = JSON.parse(localStorage.getItem(CART_KEY) ?? '[]') as CartItem[]
-    return Array.isArray(parsed) ? parsed.filter((i) => i && typeof i.productId === 'string' && i.quantity > 0) : []
+    return Array.isArray(parsed) ? parsed.filter((i) => i && Number.isInteger(i.variantId) && i.quantity > 0) : []
   } catch {
     return []
   }
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  // Only purchasable products: hidden categories and suspended sellers drop out of the cart automatically.
-  const { products, loading } = useCatalog()
   const [items, setItems] = useState<CartItem[]>(readCart)
+  const [details, setDetails] = useState<Record<number, VariantLookup>>({})
+  const [loading, setLoading] = useState(items.length > 0)
   const [notice, setNotice] = useState<string | null>(null)
+  const itemsRef = useRef(items)
+  itemsRef.current = items
 
   useEffect(() => {
     localStorage.setItem(CART_KEY, JSON.stringify(items))
@@ -53,84 +76,107 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(DEMO_RESET_EVENT, onReset)
   }, [])
 
-  // Reconcile the cart whenever inventory changes (e.g. admin lowers stock or deactivates a product).
-  useEffect(() => {
-    if (loading) return
-    setItems((current) => {
+  /** Fetches current details and removes or trims lines that can no longer be bought. */
+  const refresh = useCallback(async () => {
+    const current = itemsRef.current
+    if (current.length === 0) {
+      setLoading(false)
+      return
+    }
+    try {
+      const found = await catalogService.variants(current.map((i) => i.variantId))
+      const map = Object.fromEntries(found.map((v) => [v.variantId, v]))
+      setDetails(map)
       const changes: string[] = []
-      const next = current.flatMap((item) => {
-        const p = products.find((x) => x.id === item.productId)
-        if (!p || !p.isActive || p.stock <= 0) {
-          changes.push(`${p?.name ?? 'An item'} is no longer available and was removed.`)
-          return []
-        }
-        if (item.quantity > p.stock) {
-          changes.push(`${p.name} quantity reduced to ${p.stock} (available demo stock).`)
-          return [{ ...item, quantity: p.stock }]
-        }
-        return [item]
-      })
+      setItems((list) =>
+        list.flatMap((i) => {
+          const v = map[i.variantId]
+          if (!v || !v.isPurchasable || v.available <= 0) {
+            changes.push(`${v?.productName ?? 'An item'} is no longer available and was removed.`)
+            return []
+          }
+          if (i.quantity > v.available) {
+            changes.push(`${v.productName} quantity reduced to ${v.available} (only ${v.available} in stock).`)
+            return [{ ...i, quantity: v.available }]
+          }
+          return [i]
+        }),
+      )
       if (changes.length) setNotice(changes.join(' '))
-      return changes.length ? next : current
-    })
-  }, [products, loading])
+    } catch {
+      // Keep the cart as it is when the API cannot be reached; the next refresh will try again.
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  // Check prices and stock on start, whenever a new variant is added, and when the tab becomes visible again.
+  const idsKey = items.map((i) => i.variantId).sort((a, b) => a - b).join(',')
+  useEffect(() => {
+    void refresh()
+  }, [idsKey, refresh])
+  useEffect(() => {
+    const onVisible = () => document.visibilityState === 'visible' && void refresh()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [refresh])
 
   const lines = useMemo<CartLine[]>(
-    () =>
-      items.flatMap((i) => {
-        const product = products.find((p) => p.id === i.productId)
-        return product ? [{ product, quantity: i.quantity }] : []
-      }),
-    [items, products],
+    () => items.flatMap((i) => (details[i.variantId] ? [{ variantId: i.variantId, quantity: i.quantity, item: details[i.variantId] }] : [])),
+    [items, details],
   )
 
-  const quantityOf = useCallback((id: string) => items.find((i) => i.productId === id)?.quantity ?? 0, [items])
+  const quantityOf = useCallback((id: number) => items.find((i) => i.variantId === id)?.quantity ?? 0, [items])
 
   const add = useCallback(
-    (product: Product, quantity = 1): AddResult => {
-      const inCart = items.find((i) => i.productId === product.id)?.quantity ?? 0
-      if (!product.isActive || product.stock <= 0) return { ok: false, message: `${product.name} is currently out of stock.` }
-      if (inCart + quantity > product.stock) {
-        const remaining = product.stock - inCart
-        return {
-          ok: false,
-          message: remaining > 0 ? `You can add only ${remaining} more. ${product.stock} available in demo stock.` : `You already have all ${product.stock} available units in your cart.`,
+    (input: AddToCartInput, quantity = 1): AddResult => {
+      const inCart = items.find((i) => i.variantId === input.variantId)?.quantity ?? 0
+      const available = input.available ?? details[input.variantId]?.available
+      if (available !== undefined) {
+        if (available <= 0) return { ok: false, message: `${input.name} is currently out of stock.` }
+        if (inCart + quantity > available) {
+          const remaining = available - inCart
+          return {
+            ok: false,
+            message: remaining > 0 ? `You can add only ${remaining} more. ${available} in stock.` : `You already have all ${available} available units in your cart.`,
+          }
         }
       }
       setItems((list) =>
-        inCart ? list.map((i) => (i.productId === product.id ? { ...i, quantity: i.quantity + quantity } : i)) : [...list, { productId: product.id, quantity }],
+        inCart ? list.map((i) => (i.variantId === input.variantId ? { ...i, quantity: i.quantity + quantity } : i)) : [...list, { variantId: input.variantId, quantity }],
       )
       return { ok: true, quantity: inCart + quantity }
     },
-    [items],
+    [items, details],
   )
 
   const value = useMemo<CartState>(() => {
-    const subtotal = lines.reduce((sum, l) => sum + l.product.price * l.quantity, 0)
+    const subtotal = lines.reduce((sum, l) => sum + l.item.sellingPrice * l.quantity, 0)
     const shipping = calcShipping(subtotal)
     return {
       lines,
-      count: lines.reduce((sum, l) => sum + l.quantity, 0),
+      count: items.reduce((sum, l) => sum + l.quantity, 0),
       subtotal,
       shipping,
       total: subtotal + shipping,
+      loading,
       notice,
       dismissNotice: () => setNotice(null),
       quantityOf,
       add,
-      setQuantity: (productId, quantity) => {
-        const p = products.find((x) => x.id === productId)
-        const max = p?.stock ?? 1
+      setQuantity: (variantId, quantity) => {
+        const max = details[variantId]?.available ?? 1
         const q = Math.max(1, Math.min(max, Math.floor(quantity) || 1))
-        setItems((list) => list.map((i) => (i.productId === productId ? { ...i, quantity: q } : i)))
+        setItems((list) => list.map((i) => (i.variantId === variantId ? { ...i, quantity: q } : i)))
       },
-      remove: (productId) => setItems((list) => list.filter((i) => i.productId !== productId)),
+      remove: (variantId) => setItems((list) => list.filter((i) => i.variantId !== variantId)),
       clear: () => {
         setItems([])
         setNotice(null)
       },
+      refresh,
     }
-  }, [lines, notice, quantityOf, add, products])
+  }, [lines, items, loading, notice, quantityOf, add, details, refresh])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }

@@ -23,7 +23,8 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react'
-import type { Product } from '@/types'
+import { useEffect, useState } from 'react'
+import { catalogService } from '@/services/catalogService'
 import { formatPrice } from '@/lib/format'
 
 const IMG = '/images/products'
@@ -71,14 +72,21 @@ export function TrustBar() {
 }
 
 /* ---------- Two side-by-side promotional banners ---------- */
-const startingPrice = (products: Product[], categoryId: Product['categoryId']) => {
-  const prices = products.filter((p) => p.categoryId === categoryId).map((p) => p.price)
-  return prices.length ? Math.min(...prices) : null
+/** Cheapest live product price in a category (null while loading or when the category is empty). */
+function useStartingPrice(category: string) {
+  const [price, setPrice] = useState<number | null>(null)
+  useEffect(() => {
+    catalogService
+      .search({ category, sort: 'price_asc', pageSize: 1 })
+      .then((r) => setPrice(r.items[0]?.price ?? null))
+      .catch(() => setPrice(null))
+  }, [category])
+  return price
 }
 
-export function PromoBanners({ products }: { products: Product[] }) {
-  const decorFrom = startingPrice(products, 'home-decor-gifts')
-  const kitchenFrom = startingPrice(products, 'home-kitchen')
+export function PromoBanners() {
+  const decorFrom = useStartingPrice('home-decor-gifts')
+  const kitchenFrom = useStartingPrice('home-kitchen')
 
   return (
     <section className="container-page py-6" aria-label="Featured collections">
@@ -149,9 +157,15 @@ const USES = [
   { icon: Leaf, label: 'Garden' },
 ]
 
-export function PowerToolsBanner({ products }: { products: Product[] }) {
-  const blower = products.find((p) => p.slug === BLOWER_SLUG)
-  const discount = blower?.compareAtPrice ? Math.round((1 - blower.price / blower.compareAtPrice) * 100) : 0
+export function PowerToolsBanner() {
+  const [blower, setBlower] = useState<{ slug: string; price: number; mrp: number; discount: number } | null>(null)
+  useEffect(() => {
+    catalogService
+      .product(BLOWER_SLUG)
+      .then((p) => p.price !== undefined && setBlower({ slug: p.slug, price: p.price, mrp: p.mrp ?? p.price, discount: p.discountPercent }))
+      .catch(() => setBlower(null))
+  }, [])
+  const discount = blower?.discount ?? 0
 
   return (
     <section className="container-page py-16" aria-labelledby="power-banner-heading">
@@ -193,7 +207,7 @@ export function PowerToolsBanner({ products }: { products: Product[] }) {
             {blower && (
               <p className="flex items-baseline gap-2">
                 <span className="text-3xl font-extrabold text-white">{formatPrice(blower.price)}</span>
-                {blower.compareAtPrice && <span className="text-sm text-navy-300 line-through">{formatPrice(blower.compareAtPrice)}</span>}
+                {blower.mrp > blower.price && <span className="text-sm text-navy-300 line-through">{formatPrice(blower.mrp)}</span>}
                 {discount > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">-{discount}%</span>}
               </p>
             )}

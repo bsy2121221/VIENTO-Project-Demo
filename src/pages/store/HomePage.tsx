@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, BadgePercent, CookingPot, IndianRupee, PackageCheck, Quote, Star, Store, Users } from 'lucide-react'
 import ShopCard from '@/components/product/ShopCard'
-import InfiniteProductGrid from '@/components/product/InfiniteProductGrid'
+import InfiniteProductGrid, { useProductSearch } from '@/components/product/InfiniteProductGrid'
 import HeroBanner from '@/components/home/HeroBanner'
 import { PowerToolsBanner, PromiseSection, PromoBanners, SeeAllButton, SupportSection, TrustBar } from '@/components/home/HomeSections'
 import { ErrorState } from '@/components/ui'
@@ -10,7 +10,8 @@ import { useCatalog } from '@/context/StoreContext'
 import { DEMO_TESTIMONIALS } from '@/data/seed'
 import { CategoryBubble } from '@/components/marketplace'
 import { cn } from '@/lib/format'
-import type { Category, Product } from '@/types'
+import type { Category } from '@/types'
+import type { ProductCardItem, ProductSearchParams } from '@/types/catalog'
 
 const IMG = '/images/products'
 
@@ -27,7 +28,11 @@ const HOME_LIMIT = 6
 
 type TabId = string
 
-const discountOf = (p: Product) => (p.compareAtPrice ? 1 - p.price / p.compareAtPrice : 0)
+// Stable search parameters for the home page rows (module constants so the search hooks do not refetch).
+const TRENDING_PARAMS: ProductSearchParams = { featured: true, sort: 'newest', pageSize: HOME_LIMIT }
+const DEALS_PARAMS: ProductSearchParams = { sort: 'discount', pageSize: 1 }
+const FEED_PARAMS: ProductSearchParams = { sort: 'newest', pageSize: 24 }
+
 
 function ShopCardSkeleton() {
   return (
@@ -54,7 +59,7 @@ function SectionHeading({ eyebrow, title, action }: { eyebrow?: string; title: s
 }
 
 /* ---------- Colourful "shop by category" strip ---------- */
-function CategoryStrip({ categories, products }: { categories: Category[]; products: Product[] }) {
+function CategoryStrip({ categories }: { categories: Category[] }) {
   return (
     <section className="container-page pt-10" aria-labelledby="category-strip-heading">
       <h2 id="category-strip-heading" className="text-center text-xl font-extrabold sm:text-2xl">
@@ -62,7 +67,7 @@ function CategoryStrip({ categories, products }: { categories: Category[]; produ
       </h2>
       <ul className="mt-6 grid grid-cols-4 gap-x-1 gap-y-3 sm:grid-cols-6 sm:gap-4 2xl:grid-cols-12">
         {categories.map((c) => {
-          const count = products.filter((p) => p.categoryId === c.id).length
+          const count = c.liveProductCount
           return (
             <li key={c.id} className="min-w-0">
               <Link to={`/collections/${c.id}`} className="group flex flex-col items-center gap-1.5 rounded-2xl p-1 text-center sm:gap-2 sm:p-2 transition hover:-translate-y-1">
@@ -130,7 +135,7 @@ function SellerCta({ sellerCount }: { sellerCount: number }) {
 const hideExtra = (i: number) => (i === 4 ? 'max-lg:hidden' : i >= 5 ? 'max-2xl:hidden' : undefined)
 
 /* ---------- Trending grid ---------- */
-function TrendingGrid({ products, loading }: { products: Product[]; loading: boolean }) {
+function TrendingGrid({ products, loading }: { products: ProductCardItem[]; loading: boolean }) {
   // 2 columns on phones, 4 on tablets, 5 on desktop, 6 on wide monitors; extra cards only show where they complete a row.
   const cell = hideExtra
   return (
@@ -156,7 +161,9 @@ function TrendingGrid({ products, loading }: { products: Product[]; loading: boo
 }
 
 /* ---------- "Products for you": endless feed that loads more on scroll ---------- */
-function ProductFeed({ products, loading }: { products: Product[]; loading: boolean }) {
+function ProductFeed() {
+  const feed = useProductSearch(FEED_PARAMS)
+  const loading = feed.loading
   return (
     <section className="container-page py-12 sm:py-16" aria-labelledby="feed-heading">
       <h2 id="feed-heading" className="text-2xl font-extrabold sm:text-3xl">
@@ -172,7 +179,7 @@ function ProductFeed({ products, loading }: { products: Product[]; loading: bool
           </div>
         ) : (
           <InfiniteProductGrid
-            products={products}
+            state={feed}
             className="gap-x-3 gap-y-8 sm:gap-x-5"
             skeleton={<ShopCardSkeleton />}
             render={(p) => <ShopCard key={p.id} product={p} />}
@@ -184,25 +191,21 @@ function ProductFeed({ products, loading }: { products: Product[]; loading: bool
 }
 
 /* ---------- Tabbed best sellers ---------- */
-function BestsellerTabs({ products, categories, loading }: { products: Product[]; categories: Category[]; loading: boolean }) {
+function BestsellerTabs({ categories }: { categories: Category[] }) {
   const tabs: Array<{ id: TabId; label: string }> = [
-    { id: 'best', label: 'Best Sellers' },
-    // Only categories that have products get a tab, so a tab is never empty.
-    ...categories.filter((c) => products.some((p) => p.categoryId === c.id)).map((c) => ({ id: c.id, label: c.name })),
+    { id: 'best', label: 'Best Deals' },
+    // Only categories that have live products get a tab, so a tab is never empty.
+    ...categories.filter((c) => c.liveProductCount > 0).map((c) => ({ id: c.id, label: c.name })),
     { id: 'new', label: 'New Arrivals' },
   ]
   const [active, setActive] = useState<TabId>('best')
-
-  const list = (() => {
-    switch (active) {
-      case 'best':
-        return [...products].sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || discountOf(b) - discountOf(a))
-      case 'new':
-        return [...products].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
-      default:
-        return products.filter((p) => p.categoryId === active)
-    }
-  })().slice(0, HOME_LIMIT)
+  const params = useMemo<ProductSearchParams>(
+    () => (active === 'best' ? { sort: 'discount', inStock: true, pageSize: HOME_LIMIT } : active === 'new' ? { sort: 'newest', pageSize: HOME_LIMIT } : { category: active, sort: 'discount', pageSize: HOME_LIMIT }),
+    [active],
+  )
+  const search = useProductSearch(params)
+  const loading = search.loading
+  const list = search.items.slice(0, HOME_LIMIT)
 
   const viewAll = active === 'best' || active === 'new' ? '/products' : `/collections/${active}`
 
@@ -278,23 +281,16 @@ function BestsellerTabs({ products, categories, loading }: { products: Product[]
 
 /* ---------- Page ---------- */
 export default function HomePage() {
-  const { products, categories, sellers, loading, error, reload } = useCatalog()
-  const maxDiscount = Math.floor(Math.max(0, ...products.map(discountOf)) * 100)
-  // Trending: the best in-stock deal from each category in turn, so every stocked category shows up.
-  const trending = (() => {
-    const byDeal = (a: Product, b: Product) => Number(a.stock <= 0) - Number(b.stock <= 0) || discountOf(b) - discountOf(a)
-    const queues = categories.map((c) => products.filter((p) => p.compareAtPrice && p.categoryId === c.id).sort(byDeal))
-    const picks: Product[] = []
-    for (let round = 0; picks.length < HOME_LIMIT && queues.some((q) => q.length > round); round++)
-      for (const q of queues) if (q[round] && picks.length < HOME_LIMIT) picks.push(q[round])
-    return picks
-  })()
+  const { categories, shops, error, reload } = useCatalog()
+  const trending = useProductSearch(TRENDING_PARAMS)
+  const deals = useProductSearch(DEALS_PARAMS)
+  const maxDiscount = deals.items[0]?.discountPercent ?? 0
 
   return (
     <>
       <HeroBanner maxDiscount={maxDiscount} />
 
-      <CategoryStrip categories={categories} products={products} />
+      <CategoryStrip categories={categories} />
 
       {/* Category tiles */}
       <section className="container-page pt-16" aria-label="Shop by category">
@@ -339,16 +335,16 @@ export default function HomePage() {
         </div>
       ) : (
         <>
-          <TrendingGrid products={trending} loading={loading} />
-          <PromoBanners products={products} />
+          <TrendingGrid products={trending.items.slice(0, HOME_LIMIT)} loading={trending.loading} />
+          <PromoBanners />
           <div className="h-12" aria-hidden />
-          <BestsellerTabs products={products} categories={categories} loading={loading} />
-          <PowerToolsBanner products={products} />
-          <ProductFeed products={products} loading={loading} />
+          <BestsellerTabs categories={categories} />
+          <PowerToolsBanner />
+          <ProductFeed />
         </>
       )}
 
-      <SellerCta sellerCount={sellers.length} />
+      <SellerCta sellerCount={shops.length} />
 
       {/* Testimonials */}
       <section className="container-page py-20" aria-labelledby="testimonials-heading">

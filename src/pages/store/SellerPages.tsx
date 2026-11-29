@@ -1,25 +1,28 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, BadgeCheck, FileCheck2, IndianRupee, KeyRound, MapPin, MessageSquareText, PackageSearch, Rocket, ShieldCheck, Smartphone, Store, Truck, Users } from 'lucide-react'
-import ProductCard from '@/components/product/ProductCard'
-import InfiniteProductGrid, { PRODUCT_GRID } from '@/components/product/InfiniteProductGrid'
+import { ArrowLeft, ArrowRight, BadgeCheck, FileCheck2, IndianRupee, KeyRound, MapPin, MessageSquareText, Rocket, ShieldCheck, Smartphone, Store, Truck, Users } from 'lucide-react'
+import ProductBrowser from '@/components/product/ProductBrowser'
 import { SellerAvatar, tint } from '@/components/marketplace'
-import { Breadcrumbs, EmptyState, ErrorState, Field, PageLoader, SkeletonCard, Spinner } from '@/components/ui'
+import { Breadcrumbs, EmptyState, ErrorState, Field, PageLoader, Spinner } from '@/components/ui'
 import { OtpInput, useCountdown } from '@/components/auth/OtpInput'
 import { DevOtpHint } from '@/pages/store/AccountAuthPage'
-import { useCatalog } from '@/context/StoreContext'
+import { toShop, useCatalog, useLookups } from '@/context/StoreContext'
+import { catalogService } from '@/services/catalogService'
+import type { Shop } from '@/types'
 import { useToast } from '@/context/ToastContext'
 import { hasRole, useSession } from '@/lib/tokenStore'
 import { isApiError } from '@/lib/apiError'
 import { USE_ADMIN_LOGIN, sellerHome } from '@/lib/sessionHome'
 import { authService, type OtpChallenge } from '@/services/authService'
-import { DEFAULT_COMMISSION } from '@/services/sellerService'
 import { SELLER_STATUS_TEXT } from '@/services/sellerOnboardingService'
-import { cn, formatDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 
 /* ======================================================================
    /sell: marketing page + OTP-first seller sign-up (then the onboarding wizard)
    ====================================================================== */
+
+/** Standard commission shown on the marketing page (category rates are set by the admin). */
+const DEFAULT_COMMISSION = 10
 
 const STEPS = [
   { icon: Smartphone, title: 'Verify your mobile', text: 'Sign up with a one-time password. No password to remember.' },
@@ -280,18 +283,36 @@ function ErrorBox({ message }: { message: string }) {
    ====================================================================== */
 
 export function SellerShopPage() {
-  const { slug } = useParams()
-  const { products, sellers, categories, loading, error, reload } = useCatalog()
-  const [category, setCategory] = useState('all')
-  const seller = sellers.find((s) => s.slug === slug)
+  const { slug = '' } = useParams()
+  const lookups = useLookups()
+  const [shop, setShop] = useState<Shop | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [notFound, setNotFound] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [attempt, setAttempt] = useState(0)
 
-  const own = useMemo(() => products.filter((p) => p.sellerId === seller?.id), [products, seller])
-  const ownCategories = categories.filter((c) => own.some((p) => p.categoryId === c.id))
-  const shown = category === 'all' ? own : own.filter((p) => p.categoryId === category)
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError(null)
+    setNotFound(false)
+    catalogService
+      .shop(slug)
+      .then((s) => !cancelled && setShop(toShop(s)))
+      .catch((e) => {
+        if (cancelled) return
+        if (isApiError(e) && e.status === 404) setNotFound(true)
+        else setError(isApiError(e) ? e.message : 'Unable to load this shop.')
+      })
+      .finally(() => !cancelled && setLoading(false))
+    return () => {
+      cancelled = true
+    }
+  }, [slug, attempt])
 
-  if (error) return <ErrorState message={error} onRetry={reload} />
   if (loading) return <PageLoader label="Loading shop…" />
-  if (!seller)
+  if (error) return <ErrorState message={error} onRetry={() => setAttempt((a) => a + 1)} />
+  if (notFound || !shop)
     return (
       <div className="container-page py-16">
         <EmptyState
@@ -307,31 +328,38 @@ export function SellerShopPage() {
       </div>
     )
 
+  const productCount = lookups.shop(shop.slug)?.liveProductCount
+  const place = [shop.city, shop.state].filter(Boolean).join(', ')
+
   return (
     <div>
-      <div className="border-b border-slate-200" style={{ background: `linear-gradient(120deg, ${tint(seller.color, 0.16)} 0%, ${tint(seller.color, 0.04)} 55%, #fff 100%)` }}>
+      <div className="border-b border-slate-200" style={{ background: `linear-gradient(120deg, ${tint(shop.color, 0.16)} 0%, ${tint(shop.color, 0.04)} 55%, #fff 100%)` }}>
         <div className="container-page py-8">
-          <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Sellers' }, { label: seller.shopName }]} />
+          <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Sellers' }, { label: shop.shopName }]} />
           <div className="mt-5 flex flex-wrap items-center gap-5">
-            <SellerAvatar seller={seller} size="lg" />
+            <SellerAvatar seller={shop} size="lg" />
             <div className="min-w-0 flex-1">
               <h1 className="flex flex-wrap items-center gap-2 text-3xl font-extrabold">
-                {seller.shopName}
-                {seller.isOfficial && (
+                {shop.shopName}
+                {shop.isOfficial && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-bold text-sky-700 ring-1 ring-sky-200">
                     <BadgeCheck className="h-3.5 w-3.5" aria-hidden /> Official store
                   </span>
                 )}
               </h1>
-              <p className="mt-1 max-w-2xl text-slate-600">{seller.description}</p>
+              {shop.description && <p className="mt-1 max-w-2xl text-slate-600">{shop.description}</p>}
               <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-4 w-4" aria-hidden /> {seller.city}, {seller.state}
-                </span>
-                <span>
-                  {own.length} product{own.length === 1 ? '' : 's'}
-                </span>
-                <span>Selling since {formatDate(seller.createdAt)}</span>
+                {place && (
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="h-4 w-4" aria-hidden /> {place}
+                  </span>
+                )}
+                {productCount !== undefined && (
+                  <span>
+                    {productCount} product{productCount === 1 ? '' : 's'}
+                  </span>
+                )}
+                {shop.approvedAt && <span>Selling since {formatDate(shop.approvedAt)}</span>}
               </p>
             </div>
           </div>
@@ -339,44 +367,7 @@ export function SellerShopPage() {
       </div>
 
       <div className="container-page py-8">
-        {ownCategories.length > 1 && (
-          <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="Filter shop by category">
-            <button
-              type="button"
-              onClick={() => setCategory('all')}
-              aria-pressed={category === 'all'}
-              className={cn('shrink-0 rounded-full border px-4 py-1.5 text-sm font-semibold', category === 'all' ? 'border-navy-900 bg-navy-900 text-white' : 'border-slate-300 text-slate-700')}
-            >
-              All ({own.length})
-            </button>
-            {ownCategories.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setCategory(c.id)}
-                aria-pressed={category === c.id}
-                className="shrink-0 rounded-full border px-4 py-1.5 text-sm font-semibold"
-                style={category === c.id ? { backgroundColor: c.color, borderColor: c.color, color: '#fff' } : { borderColor: tint(c.color, 0.35), color: c.color }}
-              >
-                {c.name}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {loading ? (
-          <div className={PRODUCT_GRID}>
-            {Array.from({ length: 4 }, (_, i) => (
-              <SkeletonCard key={i} />
-            ))}
-          </div>
-        ) : shown.length === 0 ? (
-          <div className="card">
-            <EmptyState icon={<PackageSearch className="h-8 w-8" />} title="No products listed yet" description="This seller is setting up their catalogue. Check back soon." />
-          </div>
-        ) : (
-          <InfiniteProductGrid products={shown} resetKey={category} render={(p) => <ProductCard key={p.id} product={p} />} />
-        )}
+        <ProductBrowser key={shop.slug} seller={shop.slug} searchBox />
       </div>
     </div>
   )

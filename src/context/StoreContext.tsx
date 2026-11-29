@@ -1,42 +1,148 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { Category, CategoryInput, Order, OrderStatus, PaymentStatus, PlaceOrderRequest, Product, ProductInput, Seller, SellerApplication } from '@/types'
-import { productService } from '@/services/productService'
+import type { Category, CategoryIcon, Order, OrderStatus, PaymentStatus, PlaceOrderRequest, Shop } from '@/types'
+import { CATEGORY_ICONS } from '@/types'
+import type { ApiCategory, PublicShop } from '@/types/catalog'
+import { catalogService } from '@/services/catalogService'
 import { orderService } from '@/services/orderService'
-import { categoryService } from '@/services/categoryService'
-import { sellerService } from '@/services/sellerService'
 import { DB_KEYS, db } from '@/services/mockDb'
 import { clearVerified } from '@/lib/verifiedOrders'
+import { ApiError } from '@/lib/apiError'
 
 const MY_ORDERS_KEY = 'viento.demo.v1.myOrders'
-export const CART_KEY = 'viento.demo.v1.cart'
+export const CART_KEY = 'viento.demo.v2.cart'
 export const DEMO_RESET_EVENT = 'viento:demo-reset'
 
-interface StoreState {
-  products: Product[]
-  orders: Order[]
-  /** Every category, including hidden ones, in display order. */
+/* ------------------------------------------------------------------------------------------------
+ * Catalogue (real API since Phase 3): category tree and approved shops, loaded once and shared.
+ * Products are never loaded in bulk any more; pages ask the API for the page they show.
+ * ---------------------------------------------------------------------------------------------- */
+
+const FALLBACK_COLOUR = '#0b1f45'
+const SHOP_COLOURS = ['#db2777', '#7c3aed', '#2563eb', '#0891b2', '#059669', '#ca8a04', '#ea580c', '#e11d48']
+
+const toIcon = (key?: string): CategoryIcon => (CATEGORY_ICONS as readonly string[]).includes(key ?? '') ? (key as CategoryIcon) : 'shopping-bag'
+
+/** API category → the storefront's Category shape (id = slug, so links stay /collections/{slug}). */
+export const toCategory = (c: ApiCategory, all: ApiCategory[]): Category => ({
+  id: c.slug,
+  apiId: c.id,
+  parentId: c.parentId ? all.find((p) => p.id === c.parentId)?.slug : undefined,
+  name: c.name,
+  description: c.description ?? '',
+  color: c.colour ?? FALLBACK_COLOUR,
+  icon: toIcon(c.iconKey),
+  image: c.imageUrl,
+  isActive: c.isActive,
+  sortOrder: c.sortOrder,
+  depth: c.depth,
+  isLeaf: c.isLeaf,
+  liveProductCount: c.liveProductCount,
+})
+
+const hash = (s: string) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7)
+
+export const toShop = (s: PublicShop): Shop => ({
+  id: s.id,
+  slug: s.slug,
+  shopName: s.storeName,
+  description: s.description ?? '',
+  logoUrl: s.logoUrl,
+  city: s.city,
+  state: s.state,
+  isOfficial: s.isOfficialStore,
+  color: s.isOfficialStore ? FALLBACK_COLOUR : SHOP_COLOURS[hash(s.slug) % SHOP_COLOURS.length],
+  categoryIds: s.categorySlugs,
+  liveProductCount: s.liveProductCount ?? 0,
+  approvedAt: s.approvedAt,
+})
+
+interface CatalogState {
+  /** Top-level visible categories, in display order. */
   categories: Category[]
-  /** Every seller, whatever their status. */
-  sellers: Seller[]
+  /** Every visible category (all levels), in tree order. */
+  allCategories: Category[]
+  /** Approved shops, official store first. */
+  shops: Shop[]
+  loading: boolean
+  error: string | null
+  reload: () => Promise<void>
+}
+
+const CatalogContext = createContext<CatalogState | null>(null)
+
+export function CatalogProvider({ children }: { children: ReactNode }) {
+  const [allCategories, setAllCategories] = useState<Category[]>([])
+  const [shops, setShops] = useState<Shop[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const reload = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const [cats, sellers] = await Promise.all([catalogService.categories(), catalogService.shops(100)])
+      setAllCategories(cats.map((c) => toCategory(c, cats)))
+      setShops(sellers.map(toShop))
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Unable to load the catalogue.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void reload()
+  }, [reload])
+
+  const value = useMemo<CatalogState>(
+    () => ({ categories: allCategories.filter((c) => !c.parentId), allCategories, shops, loading, error, reload }),
+    [allCategories, shops, loading, error, reload],
+  )
+  return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>
+}
+
+/** Categories and shops shown to customers. */
+export const useCatalog = () => {
+  const ctx = useContext(CatalogContext)
+  if (!ctx) throw new Error('useCatalog must be used inside CatalogProvider')
+  return ctx
+}
+
+/** Look-up helpers for labels on cards and order lines. Category ids are slugs. */
+export const useLookups = () => {
+  const { allCategories, shops } = useCatalog()
+  return useMemo(
+    () => ({
+      category: (slug: string | undefined) => allCategories.find((c) => c.id === slug),
+      /** The top-level category a category belongs to (itself when it is top level). */
+      rootCategory: (slug: string | undefined) => {
+        let c = allCategories.find((x) => x.id === slug)
+        while (c?.parentId) c = allCategories.find((x) => x.id === c!.parentId)
+        return c
+      },
+      children: (slug: string | undefined) => allCategories.filter((c) => c.parentId === slug),
+      shop: (slugOrId: string | number | undefined) => shops.find((s) => s.slug === slugOrId || s.id === slugOrId),
+    }),
+    [allCategories, shops],
+  )
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Orders: still the browser demo store until Phase 4 (cart, checkout and payments).
+ * ---------------------------------------------------------------------------------------------- */
+
+interface StoreState {
+  orders: Order[]
   loading: boolean
   error: string | null
   /** Order numbers placed from this browser, shown on My Orders. */
   myOrderNumbers: string[]
   reload: () => Promise<void>
-  createProduct: (input: ProductInput) => Promise<Product>
-  updateProduct: (id: string, patch: Partial<ProductInput>) => Promise<Product>
-  deleteProduct: (id: string) => Promise<void>
   placeOrder: (req: PlaceOrderRequest) => Promise<Order>
   updateOrderStatus: (id: string, status: OrderStatus) => Promise<Order>
   updatePaymentStatus: (id: string, status: PaymentStatus) => Promise<Order>
-  createCategory: (input: CategoryInput) => Promise<Category>
-  updateCategory: (id: string, patch: Partial<Omit<Category, 'id'>>) => Promise<Category>
-  applyAsSeller: (application: SellerApplication) => Promise<Seller>
-  updateSeller: (id: string, patch: Parameters<typeof sellerService.update>[1]) => Promise<Seller>
   resetDemo: () => Promise<void>
 }
-
-const bySortOrder = (a: Category, b: Category) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
 
 const StoreContext = createContext<StoreState | null>(null)
 
@@ -49,10 +155,7 @@ const readMyOrders = (): string[] => {
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [products, setProducts] = useState<Product[]>([])
   const [orders, setOrders] = useState<Order[]>([])
-  const [categories, setCategories] = useState<Category[]>([])
-  const [sellers, setSellers] = useState<Seller[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [myOrderNumbers, setMyOrderNumbers] = useState<string[]>(readMyOrders)
@@ -61,13 +164,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setLoading(true)
     setError(null)
     try {
-      const [p, o, c, s] = await Promise.all([productService.list(), orderService.list(), categoryService.list(), sellerService.list()])
-      setProducts(p)
-      setOrders(o)
-      setCategories([...c].sort(bySortOrder))
-      setSellers(s)
+      setOrders(await orderService.list())
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to load store data.')
+      setError(e instanceof Error ? e.message : 'Unable to load orders.')
     } finally {
       setLoading(false)
     }
@@ -81,10 +180,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key && (DB_KEYS.includes(e.key) || e.key === MY_ORDERS_KEY)) {
-        setProducts(db.getProducts())
         setOrders(db.getOrders())
-        setCategories([...db.getCategories()].sort(bySortOrder))
-        setSellers(db.getSellers())
         setMyOrderNumbers(readMyOrders())
       }
     }
@@ -92,37 +188,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('storage', onStorage)
   }, [])
 
-  const replaceProduct = (p: Product) => setProducts((list) => list.map((x) => (x.id === p.id ? p : x)))
   const replaceOrder = (o: Order) => setOrders((list) => list.map((x) => (x.id === o.id ? o : x)))
 
   const value = useMemo<StoreState>(
     () => ({
-      products,
       orders,
-      categories,
-      sellers,
       loading,
       error,
       myOrderNumbers,
       reload,
-      async createProduct(input) {
-        const p = await productService.create(input)
-        setProducts((list) => [p, ...list])
-        return p
-      },
-      async updateProduct(id, patch) {
-        const p = await productService.update(id, patch)
-        replaceProduct(p)
-        return p
-      },
-      async deleteProduct(id) {
-        await productService.remove(id)
-        setProducts((list) => list.filter((p) => p.id !== id))
-      },
       async placeOrder(req) {
         const order = await orderService.place(req)
         setOrders((list) => [order, ...list])
-        setProducts(db.getProducts())
         setMyOrderNumbers((list) => {
           const next = [order.orderNumber, ...list]
           localStorage.setItem(MY_ORDERS_KEY, JSON.stringify(next))
@@ -140,26 +217,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         replaceOrder(o)
         return o
       },
-      async createCategory(input) {
-        const c = await categoryService.create(input)
-        setCategories((list) => [...list, c].sort(bySortOrder))
-        return c
-      },
-      async updateCategory(id, patch) {
-        const c = await categoryService.update(id, patch)
-        setCategories((list) => list.map((x) => (x.id === c.id ? c : x)).sort(bySortOrder))
-        return c
-      },
-      async applyAsSeller(application) {
-        const s = await sellerService.apply(application)
-        setSellers((list) => [...list, s])
-        return s
-      },
-      async updateSeller(id, patch) {
-        const s = await sellerService.update(id, patch)
-        setSellers((list) => list.map((x) => (x.id === s.id ? s : x)))
-        return s
-      },
       async resetDemo() {
         db.reset()
         localStorage.removeItem(MY_ORDERS_KEY)
@@ -170,7 +227,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         await reload()
       },
     }),
-    [products, orders, categories, sellers, loading, error, myOrderNumbers, reload],
+    [orders, loading, error, myOrderNumbers, reload],
   )
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
@@ -180,33 +237,4 @@ export const useStore = () => {
   const ctx = useContext(StoreContext)
   if (!ctx) throw new Error('useStore must be used inside StoreProvider')
   return ctx
-}
-
-/**
- * What customers can see: active products from approved sellers in visible categories,
- * plus the visible categories and approved sellers themselves.
- */
-export const useCatalog = () => {
-  const store = useStore()
-  return useMemo(() => {
-    const { products, categories, sellers, ...rest } = store
-    const visibleCategories = categories.filter((c) => c.isActive)
-    const approvedSellers = sellers.filter((s) => s.status === 'approved')
-    const categoryIds = new Set(visibleCategories.map((c) => c.id))
-    const sellerIds = new Set(approvedSellers.map((s) => s.id))
-    const catalog = products.filter((p) => p.isActive && categoryIds.has(p.categoryId) && sellerIds.has(p.sellerId))
-    return { ...rest, products: catalog, categories: visibleCategories, sellers: approvedSellers }
-  }, [store])
-}
-
-/** Look-up helpers over the full (unfiltered) lists, for labels on cards, tables and order lines. */
-export const useLookups = () => {
-  const { categories, sellers } = useStore()
-  return useMemo(
-    () => ({
-      category: (id: string | undefined) => categories.find((c) => c.id === id),
-      seller: (id: string | undefined) => sellers.find((s) => s.id === id),
-    }),
-    [categories, sellers],
-  )
 }

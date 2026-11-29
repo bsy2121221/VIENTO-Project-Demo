@@ -1,6 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { ToastProvider } from '@/context/ToastContext'
-import { StoreProvider } from '@/context/StoreContext'
+import { CatalogProvider, StoreProvider } from '@/context/StoreContext'
 import { CartProvider } from '@/context/CartContext'
 import { AdminAuthProvider } from '@/context/AdminAuthContext'
 import { CustomerAuthProvider, RequireCustomer } from '@/context/CustomerAuthContext'
@@ -21,6 +21,9 @@ import { AboutPage, ContactPage } from '@/pages/store/InfoPages'
 import { SellPage, SellerShopPage } from '@/pages/store/SellerPages'
 import SellerOnboardingPage, { RequireSeller } from '@/pages/seller/SellerOnboardingPage'
 import SellerDashboardPage from '@/pages/seller/SellerDashboardPage'
+import SellerProductsPage from '@/pages/seller/SellerProductsPage'
+import SellerProductFormPage from '@/pages/seller/SellerProductFormPage'
+import SellerInventoryPage from '@/pages/seller/SellerInventoryPage'
 import AdminLoginPage from '@/pages/admin/AdminLoginPage'
 import DashboardPage from '@/pages/admin/DashboardPage'
 import ProductsAdminPage from '@/pages/admin/ProductsAdminPage'
@@ -28,11 +31,13 @@ import InventoryPage from '@/pages/admin/InventoryPage'
 import { OrderDetailAdminPage, OrdersAdminPage } from '@/pages/admin/OrdersAdminPages'
 import SellersAdminPage from '@/pages/admin/SellersAdminPage'
 import CategoriesAdminPage from '@/pages/admin/CategoriesAdminPage'
+import AttributesAdminPage from '@/pages/admin/AttributesAdminPage'
 
 export default function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
+        <CatalogProvider>
         <StoreProvider>
           <CartProvider>
             <AdminAuthProvider>
@@ -78,6 +83,38 @@ export default function App() {
                       }
                     />
                     <Route
+                      path="seller/products"
+                      element={
+                        <RequireSeller>
+                          <SellerProductsPage />
+                        </RequireSeller>
+                      }
+                    />
+                    <Route
+                      path="seller/products/new"
+                      element={
+                        <RequireSeller>
+                          <SellerProductFormPage />
+                        </RequireSeller>
+                      }
+                    />
+                    <Route
+                      path="seller/products/:id"
+                      element={
+                        <RequireSeller>
+                          <SellerProductFormPage />
+                        </RequireSeller>
+                      }
+                    />
+                    <Route
+                      path="seller/inventory"
+                      element={
+                        <RequireSeller>
+                          <SellerInventoryPage />
+                        </RequireSeller>
+                      }
+                    />
+                    <Route
                       path="seller/onboarding"
                       element={
                         <RequireSeller>
@@ -110,6 +147,7 @@ export default function App() {
                     <Route index element={<DashboardPage />} />
                     <Route path="products" element={<ProductsAdminPage />} />
                     <Route path="categories" element={<CategoriesAdminPage />} />
+                    <Route path="attributes" element={<AttributesAdminPage />} />
                     <Route path="sellers" element={<SellersAdminPage />} />
                     <Route path="inventory" element={<InventoryPage />} />
                     <Route path="orders" element={<OrdersAdminPage />} />
@@ -121,6 +159,7 @@ export default function App() {
             </AdminAuthProvider>
           </CartProvider>
         </StoreProvider>
+        </CatalogProvider>
       </ToastProvider>
     </BrowserRouter>
   )

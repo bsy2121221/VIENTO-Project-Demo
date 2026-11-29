@@ -1,5 +1,5 @@
-// Domain models. These mirror the DTOs the future ASP.NET Core Web API is expected
-// to return, so the services layer can swap localStorage for HTTP without UI changes.
+// Storefront domain models. Catalogue types that mirror the API one to one are in ./catalog.ts.
+// Orders are still the browser demo store until Phase 4.
 
 /**
  * Category ids are data, not a fixed union: the marketplace admin can add categories at any time.
@@ -12,100 +12,51 @@ export const CATEGORY_ICONS = ['shirt', 'sparkles', 'baby', 'gem', 'heart-pulse'
 export type CategoryIcon = (typeof CATEGORY_ICONS)[number]
 
 export interface Category {
+  /** The category slug (used in /collections/{slug} links). */
   id: CategoryId
+  /** Numeric id in the API (catalog.Categories.Id). */
+  apiId: number
+  /** Slug of the parent category; empty for top-level categories. */
+  parentId?: CategoryId
   name: string
   description: string
-  /** Accent colour (hex) used for the category's chip, icon bubble and tiles. */
+  /** Accent colour (hex) used for the category chip, icon bubble and tiles. */
   color: string
   icon: CategoryIcon
   /** Cover image for collection tiles; a coloured icon tile is shown when omitted. */
   image?: string
-  /** Hidden categories (and their products) are not shown on the storefront. */
   isActive: boolean
   sortOrder: number
+  /** 0 = top level, 1, 2. */
+  depth: number
+  /** Products are listed in leaf categories only. */
+  isLeaf: boolean
+  /** Live products in this category and its sub-categories. */
+  liveProductCount: number
 }
 
-export type CategoryInput = Omit<Category, 'id'> & { id?: string }
-
-/* ---------- Sellers (multi-vendor marketplace) ---------- */
-
-export const SELLER_STATUSES = ['pending', 'approved', 'rejected', 'suspended'] as const
-export type SellerStatus = (typeof SELLER_STATUSES)[number]
-
-export interface Seller {
-  id: string
+/** An approved shop on the marketplace (public profile from GET /sellers). */
+export interface Shop {
+  id: number
   slug: string
   shopName: string
-  ownerName: string
-  email: string
-  phone: string
-  city: string
-  state: string
-  gstin?: string
-  /** Categories the seller wants to (or does) sell in. */
-  categoryIds: CategoryId[]
   description: string
-  status: SellerStatus
-  /** Platform commission charged on each sale, in percent. */
-  commissionRate: number
+  logoUrl?: string
+  city?: string
+  state?: string
+  /** The platform official store. */
+  isOfficial: boolean
   /** Brand colour for the shop avatar. */
   color: string
-  /** The platform's own store. It cannot be suspended or deleted. */
-  isOfficial?: boolean
-  /** Admin note, e.g. the reason an application was rejected. */
-  note?: string
-  createdAt: string
-  updatedAt: string
-}
-
-export interface SellerApplication {
-  shopName: string
-  ownerName: string
-  email: string
-  phone: string
-  city: string
-  state: string
-  gstin?: string
+  /** Top-level category slugs the shop sells in. */
   categoryIds: CategoryId[]
-  description: string
+  liveProductCount: number
+  approvedAt?: string
 }
 
-export interface ProductSpec {
-  label: string
-  value: string
-}
-
-export interface Product {
-  id: string
-  slug: string
-  name: string
-  categoryId: CategoryId
-  /** The marketplace seller who lists and ships this product. */
-  sellerId: string
-  shortDescription: string
-  description: string
-  /** Demo price in INR. */
-  price: number
-  /** Optional demo MRP shown as a strike-through price. */
-  compareAtPrice?: number
-  stock: number
-  lowStockThreshold: number
-  images: string[]
-  /** Set when the images are representative rather than of this exact model. */
-  imageNote?: string
-  features: string[]
-  specs: ProductSpec[]
-  isActive: boolean
-  isFeatured: boolean
-  sku: string
-  createdAt: string
-  updatedAt: string
-}
-
-export type ProductInput = Omit<Product, 'id' | 'createdAt' | 'updatedAt'>
-
+/** A cart line in the browser. The current price and stock always come from GET /variants. */
 export interface CartItem {
-  productId: string
+  variantId: number
   quantity: number
 }
 
@@ -129,7 +80,11 @@ export interface ShippingAddress {
 }
 
 export interface OrderItem {
+  /** Variant id (as text) for orders placed since Phase 3; the old demo product id before that. */
   productId: string
+  /** Product page link (orders placed since Phase 3). */
+  productSlug?: string
+  variantText?: string
   name: string
   sku: string
   image: string

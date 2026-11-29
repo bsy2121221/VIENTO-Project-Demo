@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { BadgeCheck, ClipboardList, LogOut, PackagePlus, Receipt, Store, Wallet } from 'lucide-react'
+import { AlertTriangle, BadgeCheck, Boxes, ClipboardList, LogOut, Package, PackagePlus, PackageX, Plus, Receipt, Store, Wallet } from 'lucide-react'
+import SellerNav, { ProductStatusBadge } from '@/components/seller/SellerNav'
+import { sellerCatalogService } from '@/services/catalogService'
+import { PRODUCT_STATUSES, type ProductStatus, type StockSummary } from '@/types/catalog'
 import { ErrorState, PageLoader } from '@/components/ui'
 import { useToast } from '@/context/ToastContext'
 import { apiClient } from '@/lib/apiClient'
@@ -24,7 +27,6 @@ interface SellerDashboard {
    ====================================================================== */
 
 const COMING = [
-  { icon: PackagePlus, title: 'Products', text: 'Add products, variants, photos and stock.', phase: 'Phase 3' },
   { icon: Receipt, title: 'Orders', text: 'Accept, pack and ship your orders.', phase: 'Phase 5' },
   { icon: Wallet, title: 'Payouts', text: 'Settlements and your ledger.', phase: 'Phase 7' },
 ]
@@ -35,11 +37,17 @@ export default function SellerDashboardPage() {
   const [data, setData] = useState<SellerDashboard | null>(null)
   const [notApproved, setNotApproved] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [counts, setCounts] = useState<Partial<Record<ProductStatus, number>> | null>(null)
+  const [stock, setStock] = useState<StockSummary | null>(null)
 
   const load = async () => {
     setError(null)
     try {
       setData(await apiClient.get<SellerDashboard>('/seller/dashboard'))
+      // Catalogue numbers are a bonus: the dashboard still shows if they fail.
+      const [c, st] = await Promise.allSettled([sellerCatalogService.counts(), sellerCatalogService.inventorySummary()])
+      if (c.status === 'fulfilled') setCounts(c.value)
+      if (st.status === 'fulfilled') setStock(st.value)
     } catch (e) {
       if (isApiError(e) && e.status === 403) setNotApproved(true)
       else setError(isApiError(e) ? e.message : 'Could not load your dashboard.')
@@ -62,6 +70,7 @@ export default function SellerDashboardPage() {
 
   return (
     <div className="container-page py-8 lg:py-10">
+      <SellerNav />
       <div className="card flex flex-wrap items-center gap-5 p-6">
         <span className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl bg-slate-100">
           {data.logoUrl ? <img src={data.logoUrl} alt="" className="h-full w-full object-cover" /> : <Store className="h-8 w-8 text-slate-400" aria-hidden />}
@@ -86,7 +95,9 @@ export default function SellerDashboardPage() {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-5 sm:grid-cols-3">
+      <CatalogueOverview counts={counts} stock={stock} />
+
+      <div className="mt-6 grid gap-5 sm:grid-cols-2">
         {COMING.map(({ icon: Icon, title, text, phase }) => (
           <div key={title} className="card p-6">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-navy-50 text-navy-900">
@@ -97,6 +108,87 @@ export default function SellerDashboardPage() {
             <p className="mt-3 inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Coming in {phase}</p>
           </div>
         ))}
+      </div>
+    </div>
+  )
+}
+
+function CatalogueOverview({ counts, stock }: { counts: Partial<Record<ProductStatus, number>> | null; stock: StockSummary | null }) {
+  const total = counts ? Object.values(counts).reduce((a, b) => a + (b ?? 0), 0) : 0
+  return (
+    <div className="mt-6 grid gap-5 lg:grid-cols-2">
+      <div className="card p-6">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-lg font-bold">
+            <Package className="h-5 w-5 text-navy-700" aria-hidden /> Products
+          </h2>
+          <div className="flex gap-2">
+            <Link to="/seller/products" className="btn btn-outline px-3 py-2 text-sm">
+              View all
+            </Link>
+            <Link to="/seller/products/new" className="btn btn-primary px-3 py-2 text-sm">
+              <Plus className="h-4 w-4" aria-hidden /> Add
+            </Link>
+          </div>
+        </div>
+        {!counts ? (
+          <p className="mt-4 text-sm text-slate-500">Product numbers are not available right now.</p>
+        ) : total === 0 ? (
+          <div className="mt-4 flex items-start gap-3 rounded-xl bg-navy-50 p-4 text-sm text-navy-900">
+            <PackagePlus className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+            <p>You have no products yet. Add your first product with its variants, prices, stock and photos, then send it for approval.</p>
+          </div>
+        ) : (
+          <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {PRODUCT_STATUSES.map((s) => (
+              <li key={s} className="rounded-xl border border-slate-200 p-3">
+                <p className="text-2xl font-extrabold text-navy-900">{counts[s] ?? 0}</p>
+                <ProductStatusBadge status={s} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="card p-6">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-lg font-bold">
+            <Boxes className="h-5 w-5 text-navy-700" aria-hidden /> Stock
+          </h2>
+          <Link to="/seller/inventory" className="btn btn-outline px-3 py-2 text-sm">
+            Manage stock
+          </Link>
+        </div>
+        {!stock ? (
+          <p className="mt-4 text-sm text-slate-500">Stock numbers are not available right now.</p>
+        ) : (
+          <ul className="mt-4 grid grid-cols-2 gap-3">
+            <li className="rounded-xl border border-slate-200 p-3">
+              <p className="text-2xl font-extrabold text-navy-900">{stock.variantCount}</p>
+              <p className="text-xs text-slate-500">Variants tracked</p>
+            </li>
+            <li className="rounded-xl border border-slate-200 p-3">
+              <p className="text-2xl font-extrabold text-navy-900">{stock.unitsAvailable.toLocaleString('en-IN')}</p>
+              <p className="text-xs text-slate-500">Units available</p>
+            </li>
+            <li className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+              <Link to="/seller/inventory" className="block">
+                <p className="flex items-center gap-1.5 text-2xl font-extrabold text-amber-700">
+                  <AlertTriangle className="h-5 w-5" aria-hidden /> {stock.lowStockCount}
+                </p>
+                <p className="text-xs text-amber-800">Low stock</p>
+              </Link>
+            </li>
+            <li className="rounded-xl border border-red-200 bg-red-50 p-3">
+              <Link to="/seller/inventory" className="block">
+                <p className="flex items-center gap-1.5 text-2xl font-extrabold text-red-600">
+                  <PackageX className="h-5 w-5" aria-hidden /> {stock.outOfStockCount}
+                </p>
+                <p className="text-xs text-red-700">Out of stock</p>
+              </Link>
+            </li>
+          </ul>
+        )}
       </div>
     </div>
   )
