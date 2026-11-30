@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowRight, IndianRupee, LayoutGrid, Package, ShoppingCart, Store, TrendingUp } from 'lucide-react'
 import { AdminPageHeader } from '@/components/layout/AdminLayout'
 import SalesChart, { type MonthPoint } from '@/components/admin/SalesChart'
-import { ErrorState, OrderStatusBadge, PageLoader, PaymentBadge, ProductImage } from '@/components/ui'
-import { useCatalog, useStore } from '@/context/StoreContext'
-import { MOCK_MONTHLY_REVENUE } from '@/data/seed'
+import { OrderStatusBadge, PageLoader, PaymentBadge, ProductImage } from '@/components/ui'
+import { useCatalog } from '@/context/StoreContext'
+import { adminOrdersService } from '@/services/commerceService'
+import type { OrderListItem } from '@/types/commerce'
+import { formatPrice2 } from '@/pages/store/CartPage'
 import { cn, formatDate, formatPrice } from '@/lib/format'
 import { adminCatalogService } from '@/services/catalogService'
 import { adminSellerService } from '@/services/adminSellerService'
@@ -31,32 +33,49 @@ function useCatalogStats() {
   return { productCounts, stock, lowStock, sellerCounts }
 }
 
+/** The latest 100 orders (needs orders.manage). Full reports arrive in Phase 7. */
+function useRecentOrders() {
+  const [orders, setOrders] = useState<OrderListItem[] | null>(null)
+  const [total, setTotal] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const reload = useCallback(async () => {
+    setError(null)
+    try {
+      const page = await adminOrdersService.list({ pageSize: 100, sortBy: 'placedAt', sortDir: 'desc' })
+      setOrders(page.items)
+      setTotal(page.totalCount)
+    } catch (e) {
+      setOrders([])
+      setError(e instanceof Error ? e.message : 'Could not load orders.')
+    }
+  }, [])
+  useEffect(() => {
+    void reload()
+  }, [reload])
+  return { orders: orders ?? [], loading: orders === null, total, error, reload }
+}
+
 export default function DashboardPage() {
-  const { orders, loading, error, reload } = useStore()
+  const { orders, loading, total: orderCount, error: ordersError } = useRecentOrders()
   const { categories } = useCatalog()
   const { productCounts, stock, lowStock, sellerCounts } = useCatalogStats()
 
   const stats = useMemo(() => {
-    const revenueOrders = orders.filter((o) => o.paymentStatus !== 'Refunded' && o.paymentStatus !== 'Failed')
-    const revenue = revenueOrders.reduce((s, o) => s + o.total, 0)
+    const revenueOrders = orders.filter((o) => o.status !== 'cancelled' && o.paymentStatus !== 'refunded')
+    const revenue = revenueOrders.reduce((s, o) => s + o.grandTotal, 0)
     const now = new Date()
-    const months: MonthPoint[] = MOCK_MONTHLY_REVENUE.map((base, i) => {
-      const d = new Date(now.getFullYear(), now.getMonth() - (MOCK_MONTHLY_REVENUE.length - 1 - i), 1)
+    const months: MonthPoint[] = Array.from({ length: 6 }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1)
       const inMonth = revenueOrders.filter((o) => {
-        const c = new Date(o.createdAt)
+        const c = new Date(o.placedAt)
         return c.getFullYear() === d.getFullYear() && c.getMonth() === d.getMonth()
       })
-      return {
-        label: d.toLocaleDateString('en-IN', { month: 'short' }),
-        revenue: base + inMonth.reduce((s, o) => s + o.total, 0),
-        orders: Math.round(base / 1450) + inMonth.length,
-      }
+      return { label: d.toLocaleDateString('en-IN', { month: 'short' }), revenue: inMonth.reduce((s, o) => s + o.grandTotal, 0), orders: inMonth.length }
     })
     const avgOrder = revenueOrders.length ? revenue / revenueOrders.length : 0
-    return { revenue, months, avgOrder, pending: orders.filter((o) => o.status !== 'Delivered').length }
+    return { revenue, months, avgOrder, pending: orders.filter((o) => o.status !== 'delivered' && o.status !== 'cancelled').length }
   }, [orders])
 
-  if (error) return <ErrorState message={error} onRetry={reload} />
   if (loading) return <PageLoader label="Loading dashboard…" />
 
   const n = (v: number | undefined) => (v === undefined ? '-' : v.toLocaleString('en-IN'))
@@ -74,8 +93,8 @@ export default function DashboardPage() {
       to: '/admin/products',
       warn: pendingProducts > 0,
     },
-    { label: 'Total orders (demo)', value: String(orders.length), sub: `${stats.pending} awaiting delivery`, icon: ShoppingCart, to: '/admin/orders' },
-    { label: 'Demo revenue', value: formatPrice(stats.revenue), sub: `Avg. order ${formatPrice(stats.avgOrder)} · real orders arrive in Phase 4`, icon: IndianRupee, to: '/admin/orders' },
+    { label: 'Total orders', value: ordersError ? '-' : orderCount.toLocaleString('en-IN'), sub: ordersError ? 'Needs the orders.manage permission' : `${stats.pending} open (latest 100)`, icon: ShoppingCart, to: '/admin/orders' },
+    { label: 'Order value', value: formatPrice(stats.revenue), sub: `Latest ${orders.length} orders · avg. ${formatPrice(stats.avgOrder)}`, icon: IndianRupee, to: '/admin/orders' },
     {
       label: 'Active sellers',
       value: n(sellerCounts?.approved),
@@ -113,7 +132,7 @@ export default function DashboardPage() {
 
   return (
     <>
-      <AdminPageHeader title="Dashboard" description="Products, stock and sellers are live data. Orders and revenue are still demo data until Phase 4 (checkout)." />
+      <AdminPageHeader title="Dashboard" description="Live data. Order value covers the latest 100 orders; full reports arrive in Phase 7." />
 
       {pendingProducts > 0 &&
         banner(
@@ -160,7 +179,7 @@ export default function DashboardPage() {
               <h2 id="sales-heading" className="flex items-center gap-2 text-base font-bold">
                 <TrendingUp className="h-4 w-4 text-navy-600" aria-hidden /> Sales overview
               </h2>
-              <p className="text-xs text-slate-500">Monthly revenue, last 6 months · demo data until Phase 4</p>
+              <p className="text-xs text-slate-500">Order value per month, last 6 months (latest 100 orders)</p>
             </div>
           </div>
           <SalesChart data={stats.months} />
@@ -202,7 +221,7 @@ export default function DashboardPage() {
       <section className="card mt-6 overflow-hidden" aria-labelledby="recent-heading">
         <div className="flex items-center justify-between px-6 py-4">
           <h2 id="recent-heading" className="text-base font-bold">
-            Recent orders <span className="demo-badge ml-1 align-middle">Demo</span>
+            Recent orders
           </h2>
           <Link to="/admin/orders" className="inline-flex items-center gap-1 text-xs font-semibold text-navy-700 hover:underline">
             View all <ArrowRight className="h-3.5 w-3.5" aria-hidden />
@@ -221,22 +240,29 @@ export default function DashboardPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
+              {orders.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-6 py-8 text-center text-slate-500">
+                    {ordersError ?? 'No orders yet.'}
+                  </td>
+                </tr>
+              )}
               {orders.slice(0, 6).map((o) => (
-                <tr key={o.id} className="hover:bg-slate-50/70">
+                <tr key={o.orderNumber} className="hover:bg-slate-50/70">
                   <td className="px-6 py-3">
-                    <Link to={`/admin/orders/${o.id}`} className="font-mono font-semibold text-navy-800 hover:underline">
+                    <Link to={`/admin/orders/${o.orderNumber}`} className="font-mono font-semibold text-navy-800 hover:underline">
                       {o.orderNumber}
                     </Link>
                   </td>
-                  <td className="px-6 py-3 whitespace-nowrap text-navy-900">{o.customer.fullName}</td>
-                  <td className="px-6 py-3 whitespace-nowrap text-slate-500">{formatDate(o.createdAt)}</td>
+                  <td className="px-6 py-3 whitespace-nowrap text-navy-900">{o.buyerName}</td>
+                  <td className="px-6 py-3 whitespace-nowrap text-slate-500">{formatDate(o.placedAt)}</td>
                   <td className="px-6 py-3">
-                    <PaymentBadge status={o.paymentStatus} />
+                    <PaymentBadge status={o.paymentStatus} method={o.paymentMethod} />
                   </td>
                   <td className="px-6 py-3">
                     <OrderStatusBadge status={o.status} />
                   </td>
-                  <td className="px-6 py-3 text-right font-semibold tabular-nums">{formatPrice(o.total)}</td>
+                  <td className="px-6 py-3 text-right font-semibold tabular-nums">{formatPrice2(o.grandTotal)}</td>
                 </tr>
               ))}
             </tbody>

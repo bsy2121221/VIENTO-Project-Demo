@@ -1,5 +1,5 @@
 // Storefront domain models. Catalogue types that mirror the API one to one are in ./catalog.ts.
-// Orders are still the browser demo store until Phase 4.
+// Cart, checkout and order types (Phase 4) are in ./commerce.ts.
 
 /**
  * Category ids are data, not a fixed union: the marketplace admin can add categories at any time.
@@ -52,75 +52,4 @@ export interface Shop {
   categoryIds: CategoryId[]
   liveProductCount: number
   approvedAt?: string
-}
-
-/** A cart line in the browser. The current price and stock always come from GET /variants. */
-export interface CartItem {
-  variantId: number
-  quantity: number
-}
-
-export const ORDER_STATUSES = ['Order Placed', 'Confirmed', 'Processing', 'Shipped', 'Delivered'] as const
-export type OrderStatus = (typeof ORDER_STATUSES)[number]
-
-export const PAYMENT_STATUSES = ['Pending', 'Paid', 'Failed', 'Refunded'] as const
-export type PaymentStatus = (typeof PAYMENT_STATUSES)[number]
-
-export type PaymentMethod = 'demo-card' | 'demo-upi' | 'cod'
-
-export interface ShippingAddress {
-  fullName: string
-  email: string
-  phone: string
-  addressLine1: string
-  addressLine2?: string
-  city: string
-  state: string
-  postalCode: string
-}
-
-export interface OrderItem {
-  /** Variant id (as text) for orders placed since Phase 3; the old demo product id before that. */
-  productId: string
-  /** Product page link (orders placed since Phase 3). */
-  productSlug?: string
-  variantText?: string
-  name: string
-  sku: string
-  image: string
-  unitPrice: number
-  quantity: number
-  /** Optional because orders placed before the marketplace upgrade have no seller recorded. */
-  sellerId?: string
-  sellerName?: string
-}
-
-export interface StatusEvent {
-  status: OrderStatus
-  at: string
-  note: string
-}
-
-export interface Order {
-  id: string
-  orderNumber: string
-  trackingNumber: string
-  createdAt: string
-  customer: ShippingAddress
-  items: OrderItem[]
-  subtotal: number
-  shipping: number
-  total: number
-  paymentMethod: PaymentMethod
-  paymentStatus: PaymentStatus
-  status: OrderStatus
-  statusHistory: StatusEvent[]
-  estimatedDelivery: string
-  carrier: string
-}
-
-export interface PlaceOrderRequest {
-  customer: ShippingAddress
-  items: CartItem[]
-  paymentMethod: PaymentMethod
 }

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ImageOff, Loader2, Minus, Plus, X } from 'lucide-react'
-import type { OrderStatus, PaymentStatus } from '@/types'
+import { ORDER_STATUS_LABELS, PAYMENT_STATUS_LABELS, type OrderStatus, type PaymentMethod, type PaymentStatus } from '@/types/commerce'
 import { cn } from '@/lib/format'
 
 /** Anything with a stock quantity and a low-stock alert level (a variant, a stock row). */
@@ -116,25 +116,33 @@ export function StockBadge({ product, showCount = false }: { product: StockInfo;
   )
 }
 
-const ORDER_STATUS_STYLES: Record<OrderStatus, string> = {
-  'Order Placed': 'bg-slate-100 text-slate-700 ring-slate-400/30',
-  Confirmed: 'bg-navy-50 text-navy-700 ring-navy-600/20',
-  Processing: 'bg-amber-50 text-amber-800 ring-amber-600/25',
-  Shipped: 'bg-sky-50 text-sky-700 ring-sky-600/20',
-  Delivered: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+const ORDER_STATUS_STYLES: Partial<Record<OrderStatus, string>> = {
+  placed: 'bg-slate-100 text-slate-700 ring-slate-400/30',
+  confirmed: 'bg-navy-50 text-navy-700 ring-navy-600/20',
+  packed: 'bg-amber-50 text-amber-800 ring-amber-600/25',
+  readyToShip: 'bg-amber-50 text-amber-800 ring-amber-600/25',
+  shipped: 'bg-sky-50 text-sky-700 ring-sky-600/20',
+  outForDelivery: 'bg-sky-50 text-sky-700 ring-sky-600/20',
+  delivered: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+  cancelled: 'bg-red-50 text-red-700 ring-red-600/20',
 }
 const PAYMENT_STYLES: Record<PaymentStatus, string> = {
-  Pending: 'bg-amber-50 text-amber-800 ring-amber-600/25',
-  Paid: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-  Failed: 'bg-red-50 text-red-700 ring-red-600/20',
-  Refunded: 'bg-slate-100 text-slate-700 ring-slate-400/30',
+  pending: 'bg-amber-50 text-amber-800 ring-amber-600/25',
+  paid: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+  refunded: 'bg-slate-100 text-slate-700 ring-slate-400/30',
+  partiallyRefunded: 'bg-slate-100 text-slate-700 ring-slate-400/30',
 }
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
-  return <span className={cn('inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset', ORDER_STATUS_STYLES[status])}>{status}</span>
+  return (
+    <span className={cn('inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset', ORDER_STATUS_STYLES[status] ?? 'bg-slate-100 text-slate-700 ring-slate-400/30')}>
+      {ORDER_STATUS_LABELS[status]}
+    </span>
+  )
 }
-export function PaymentBadge({ status }: { status: PaymentStatus }) {
-  return <span className={cn('inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset', PAYMENT_STYLES[status])}>{status}</span>
+export function PaymentBadge({ status, method }: { status: PaymentStatus; method?: PaymentMethod }) {
+  const text = method === 'cod' && status === 'pending' ? 'Pay on delivery' : PAYMENT_STATUS_LABELS[status]
+  return <span className={cn('inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset', PAYMENT_STYLES[status])}>{text}</span>
 }
 
 /* ---------- Inputs ---------- */

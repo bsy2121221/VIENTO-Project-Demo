@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { Boxes, ExternalLink, LayoutDashboard, LayoutGrid, LogOut, Menu, Package, RotateCcw, ShoppingCart, SlidersHorizontal, Store, X } from 'lucide-react'
-import { ConfirmDialog, Logo, PageLoader } from '@/components/ui'
+import { Boxes, ExternalLink, LayoutDashboard, LayoutGrid, LogOut, Menu, Package, ShoppingCart, SlidersHorizontal, Store, Tag, X } from 'lucide-react'
+import { Logo, PageLoader } from '@/components/ui'
 import { useAdminAuth } from '@/context/AdminAuthContext'
-import { useStore } from '@/context/StoreContext'
-import { useToast } from '@/context/ToastContext'
 import { adminCatalogService } from '@/services/catalogService'
 import { adminSellerService } from '@/services/adminSellerService'
 import { cn } from '@/lib/format'
@@ -19,12 +17,8 @@ export function RequireAdmin({ children }: { children: React.ReactNode }) {
 
 export default function AdminLayout() {
   const { session, logout } = useAdminAuth()
-  const { orders, resetDemo } = useStore()
-  const toast = useToast()
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [confirmReset, setConfirmReset] = useState(false)
-  const [resetting, setResetting] = useState(false)
 
   useEffect(() => {
     setMobileOpen(false)
@@ -43,8 +37,6 @@ export default function AdminLayout() {
     }
   }, [location.pathname])
 
-  const openOrders = orders.filter((o) => o.status !== 'Delivered').length
-
   const NAV = [
     { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/admin/products', label: 'Products', icon: Package, badge: badges.products || undefined },
@@ -52,16 +44,9 @@ export default function AdminLayout() {
     { to: '/admin/attributes', label: 'Attributes & Brands', icon: SlidersHorizontal },
     { to: '/admin/sellers', label: 'Sellers', icon: Store, badge: badges.sellers || undefined },
     { to: '/admin/inventory', label: 'Inventory', icon: Boxes, badge: badges.lowStock || undefined },
-    { to: '/admin/orders', label: 'Orders', icon: ShoppingCart, badge: openOrders || undefined },
+    { to: '/admin/orders', label: 'Orders', icon: ShoppingCart },
+    { to: '/admin/coupons', label: 'Coupons', icon: Tag },
   ]
-
-  const doReset = async () => {
-    setResetting(true)
-    await resetDemo()
-    setResetting(false)
-    setConfirmReset(false)
-    toast.success('Demo orders restored', 'The sample orders are back and the cart in this browser is empty. Products, categories and sellers are unchanged.')
-  }
 
   const sidebar = (
     <div className="flex h-full flex-col">
@@ -84,9 +69,6 @@ export default function AdminLayout() {
         ))}
       </nav>
       <div className="space-y-2 border-t border-white/10 p-4">
-        <button onClick={() => setConfirmReset(true)} className="flex w-full items-center gap-3 rounded-lg border border-gold-400/30 px-3 py-2.5 text-sm font-semibold text-gold-300 transition hover:bg-gold-400/10">
-          <RotateCcw className="h-4 w-4" aria-hidden /> Reset Demo Orders
-        </button>
         <Link to="/" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-navy-200 hover:bg-white/5 hover:text-white">
           <ExternalLink className="h-4 w-4" aria-hidden /> View storefront
         </Link>
@@ -115,7 +97,7 @@ export default function AdminLayout() {
             <Menu className="h-5 w-5" />
           </button>
           <p className="hidden text-sm text-slate-500 sm:block">
-            <span className="demo-badge mr-2">Demo</span>Orders and revenue are sample data until Phase 4. Products, stock and sellers are live.
+            <span className="demo-badge mr-2">Test</span>Live data. Online payments use the simulated gateway until Razorpay keys are set.
           </p>
           <div className="ml-auto flex items-center gap-3">
             <div className="hidden text-right sm:block">
@@ -140,20 +122,6 @@ export default function AdminLayout() {
         </main>
       </div>
 
-      <ConfirmDialog
-        open={confirmReset}
-        title="Reset demo orders?"
-        message={
-          <>
-            This restores the sample orders and clears the cart and order history in this browser. Products, categories, sellers and stock live in the database and are not changed.
-          </>
-        }
-        confirmLabel="Reset demo orders"
-        danger
-        busy={resetting}
-        onCancel={() => setConfirmReset(false)}
-        onConfirm={doReset}
-      />
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { ToastProvider } from '@/context/ToastContext'
-import { CatalogProvider, StoreProvider } from '@/context/StoreContext'
+import { CatalogProvider } from '@/context/StoreContext'
+import { WishlistProvider } from '@/context/WishlistContext'
 import { CartProvider } from '@/context/CartContext'
 import { AdminAuthProvider } from '@/context/AdminAuthContext'
 import { CustomerAuthProvider, RequireCustomer } from '@/context/CustomerAuthContext'
@@ -14,6 +15,10 @@ import CartPage from '@/pages/store/CartPage'
 import CheckoutPage from '@/pages/store/CheckoutPage'
 import OrderConfirmationPage from '@/pages/store/OrderConfirmationPage'
 import { MyOrdersPage, OrderTrackingPage, TrackOrderPage } from '@/pages/store/OrdersPages'
+import PaymentPage from '@/pages/store/PaymentPage'
+import WishlistPage from '@/pages/store/WishlistPage'
+import CouponsAdminPage from '@/pages/admin/CouponsAdminPage'
+import { SellerCouponsPage, SellerOrderDetailPage, SellerOrdersPage } from '@/pages/seller/SellerCommercePages'
 import { NotFoundPage, PolicyPage } from '@/pages/store/MiscPages'
 import AccountAuthPage from '@/pages/store/AccountAuthPage'
 import { AddressesPage, ProfilePage } from '@/pages/store/AccountPages'
@@ -38,10 +43,10 @@ export default function App() {
     <BrowserRouter>
       <ToastProvider>
         <CatalogProvider>
-        <StoreProvider>
           <CartProvider>
             <AdminAuthProvider>
               <CustomerAuthProvider>
+              <WishlistProvider>
                 <ScrollToTop />
                 <Routes>
                   <Route element={<StoreLayout />}>
@@ -50,8 +55,38 @@ export default function App() {
                     <Route path="products" element={<ProductsPage />} />
                     <Route path="products/:slug" element={<ProductDetailPage />} />
                     <Route path="cart" element={<CartPage />} />
-                    <Route path="checkout" element={<CheckoutPage />} />
-                    <Route path="order-confirmation/:orderNumber" element={<OrderConfirmationPage />} />
+                    <Route
+                      path="checkout"
+                      element={
+                        <RequireCustomer>
+                          <CheckoutPage />
+                        </RequireCustomer>
+                      }
+                    />
+                    <Route
+                      path="checkout/payment/:intentId"
+                      element={
+                        <RequireCustomer>
+                          <PaymentPage />
+                        </RequireCustomer>
+                      }
+                    />
+                    <Route
+                      path="order-confirmation/:orderNumber"
+                      element={
+                        <RequireCustomer>
+                          <OrderConfirmationPage />
+                        </RequireCustomer>
+                      }
+                    />
+                    <Route
+                      path="account/wishlist"
+                      element={
+                        <RequireCustomer>
+                          <WishlistPage />
+                        </RequireCustomer>
+                      }
+                    />
                     <Route path="login" element={<AccountAuthPage />} />
                     <Route path="register" element={<AccountAuthPage />} />
                     <Route
@@ -115,6 +150,30 @@ export default function App() {
                       }
                     />
                     <Route
+                      path="seller/orders"
+                      element={
+                        <RequireSeller>
+                          <SellerOrdersPage />
+                        </RequireSeller>
+                      }
+                    />
+                    <Route
+                      path="seller/orders/:orderNumber"
+                      element={
+                        <RequireSeller>
+                          <SellerOrderDetailPage />
+                        </RequireSeller>
+                      }
+                    />
+                    <Route
+                      path="seller/coupons"
+                      element={
+                        <RequireSeller>
+                          <SellerCouponsPage />
+                        </RequireSeller>
+                      }
+                    />
+                    <Route
                       path="seller/onboarding"
                       element={
                         <RequireSeller>
@@ -130,7 +189,14 @@ export default function App() {
                         </RequireCustomer>
                       }
                     />
-                    <Route path="orders/:orderNumber" element={<OrderTrackingPage />} />
+                    <Route
+                      path="orders/:orderNumber"
+                      element={
+                        <RequireCustomer>
+                          <OrderTrackingPage />
+                        </RequireCustomer>
+                      }
+                    />
                     <Route path="track" element={<TrackOrderPage />} />
                     <Route path="policies/:slug" element={<PolicyPage />} />
                     <Route path="*" element={<NotFoundPage />} />
@@ -152,13 +218,14 @@ export default function App() {
                     <Route path="inventory" element={<InventoryPage />} />
                     <Route path="orders" element={<OrdersAdminPage />} />
                     <Route path="orders/:id" element={<OrderDetailAdminPage />} />
+                    <Route path="coupons" element={<CouponsAdminPage />} />
                     <Route path="*" element={<NotFoundPage />} />
                   </Route>
                 </Routes>
+              </WishlistProvider>
               </CustomerAuthProvider>
             </AdminAuthProvider>
           </CartProvider>
-        </StoreProvider>
         </CatalogProvider>
       </ToastProvider>
     </BrowserRouter>

@@ -7,12 +7,13 @@ import { formatPrice } from '@/lib/format'
 import { ProductImage } from '@/components/ui'
 import { useCart, type AddToCartInput } from '@/context/CartContext'
 import { useToast } from '@/context/ToastContext'
+import { WishlistButton } from '@/context/WishlistContext'
 
 export function useAddToCart() {
   const cart = useCart()
   const toast = useToast()
-  return (input: AddToCartInput, quantity = 1) => {
-    const result = cart.add(input, quantity)
+  return async (input: AddToCartInput, quantity = 1) => {
+    const result = await cart.add(input, quantity)
     if (result.ok) toast.success('Added to cart', `${quantity} × ${input.name}`)
     else toast.error('Could not add to cart', result.message)
     return result.ok
@@ -45,6 +46,7 @@ export default function ProductCard({ product, showShopNow = false }: { product:
         )}
         {out && <span className="absolute inset-0 flex items-center justify-center bg-white/55 text-sm font-semibold text-navy-900 backdrop-blur-[1px]">Out of stock</span>}
       </Link>
+      <WishlistButton productId={product.id} name={product.name} size="sm" className="absolute top-2 right-2 z-10 sm:top-3 sm:right-3" />
       <div className="flex min-w-0 flex-1 flex-col p-3 sm:p-5">
         <CategoryLabel category={category} />
         <h3 className="mt-1 line-clamp-2 text-[13px] leading-snug font-bold sm:mt-1.5 sm:text-[15px]">

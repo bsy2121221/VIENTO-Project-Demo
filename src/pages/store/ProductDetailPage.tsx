@@ -10,6 +10,10 @@ import { CategoryLabel, SellerAvatar } from '@/components/marketplace'
 import { catalogService } from '@/services/catalogService'
 import { ApiError } from '@/lib/apiError'
 import { cn, formatPrice } from '@/lib/format'
+import { WishlistButton } from '@/context/WishlistContext'
+import { DeliveryCheck } from '@/components/product/DeliveryCheck'
+import { hasRole, useSession } from '@/lib/tokenStore'
+import { wishlistService } from '@/services/commerceService'
 
 /** Variant whose options match the selection exactly (one value per option). */
 const findVariant = (product: ProductDetail, selected: Record<number, number>) =>
@@ -31,6 +35,13 @@ export default function ProductDetailPage() {
   const [qty, setQty] = useState(1)
   const [tab, setTab] = useState<'description' | 'specs'>('description')
   const [related, setRelated] = useState<ProductCardItem[]>([])
+  const session = useSession()
+  const isCustomer = hasRole(session.user, 'Customer')
+
+  // Signed-in customers: remember the product under "Recently viewed".
+  useEffect(() => {
+    if (isCustomer && product?.id) void wishlistService.viewed(product.id)
+  }, [isCustomer, product?.id])
 
   useEffect(() => {
     let cancelled = false
@@ -128,13 +139,13 @@ export default function ProductDetailPage() {
     setSelected(sel)
   }
 
-  const handleAdd = (goToCheckout: boolean) => {
+  const handleAdd = async (goToCheckout: boolean) => {
     if (!variant) return
     const name = variant.variantText ? `${product.name} (${variant.variantText})` : product.name
-    const ok = addToCart({ variantId: variant.id, name, available: knownStock ?? (variant.inStock ? undefined : 0) }, safeQty)
+    const ok = await addToCart({ variantId: variant.id, name, available: knownStock ?? (variant.inStock ? undefined : 0) }, safeQty)
     if (ok) {
       setQty(1)
-      if (goToCheckout) navigate('/checkout')
+      if (goToCheckout) navigate('/cart')
     }
   }
 
@@ -254,7 +265,9 @@ export default function ProductDetailPage() {
             <button className="btn btn-gold btn-lg flex-1 sm:flex-none" onClick={() => handleAdd(true)} disabled={out || maxAddable === 0}>
               <Zap className="h-5 w-5" aria-hidden /> Buy Now
             </button>
+            <WishlistButton productId={product.id} name={product.name} className="h-12 w-12" />
           </div>
+          <DeliveryCheck codAllowed={product.isCodAllowed} />
           {out && <p className="mt-3 text-sm font-medium text-slate-600">{product.options.length ? 'This option is out of stock. Try another one.' : 'This product is out of stock right now.'}</p>}
           {!out && maxAddable === 0 && (
             <p className="mt-3 text-sm font-medium text-amber-700">

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronDown, LogIn, LogOut, Mail, MapPin, Menu, Phone, Receipt, Search, ShieldCheck, ShoppingBag, Store, Truck, User, UserCog, X } from 'lucide-react'
+import { ChevronDown, Heart, LogIn, LogOut, Mail, MapPin, Menu, Phone, Receipt, Search, ShieldCheck, ShoppingBag, Store, Truck, User, UserCog, X } from 'lucide-react'
 import { Logo } from '@/components/ui'
 import { useCart } from '@/context/CartContext'
 import { useCustomerAuth } from '@/context/CustomerAuthContext'
@@ -23,7 +23,7 @@ const ACCOUNT_LINKS = [
   { to: '/account/profile', label: 'My Profile', icon: UserCog },
   { to: '/account/addresses', label: 'My Addresses', icon: MapPin },
   { to: '/orders', label: 'My Orders', icon: Receipt },
-  { to: '/track', label: 'Track Order', icon: Truck },
+  { to: '/account/wishlist', label: 'My Wishlist', icon: Heart },
 ]
 
 const initials = (name: string) =>
@@ -206,13 +206,13 @@ function Header() {
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
       <div className="bg-rainbow flex h-9 items-center overflow-hidden text-[13px] font-medium text-white">
-        <p className="sr-only">Client demo: prices, stock and orders on this site are sample data. {ANNOUNCEMENTS.join('. ')}.</p>
+        <p className="sr-only">Test environment: online payments are simulated. {ANNOUNCEMENTS.join('. ')}.</p>
         <div className="animate-marquee flex w-max shrink-0 hover:[animation-play-state:paused]" aria-hidden>
           {[0, 1].map((copy) => (
             <div key={copy} className="flex shrink-0 items-center">
               <span className="flex items-center px-6">
                 <span className="demo-badge mr-2 border-white/40 bg-white/15 text-white">Client demo</span>
-                Prices, stock and orders are sample data
+                Test environment: payments are simulated
               </span>
               {ANNOUNCEMENTS.map((a) => (
                 <span key={a} className="flex items-center gap-6 px-6 whitespace-nowrap">
@@ -418,7 +418,7 @@ function Footer() {
             <li><Link to="/about" className="hover:text-gold-300">About Us</Link></li>
             <li><Link to="/contact" className="hover:text-gold-300">Contact Us</Link></li>
             <li><Link to="/orders" className="hover:text-gold-300">My Orders</Link></li>
-            <li><Link to="/track" className="hover:text-gold-300">Track an Order</Link></li>
+            <li><Link to="/account/wishlist" className="hover:text-gold-300">My Wishlist</Link></li>
             <li><Link to="/policies/shipping" className="hover:text-gold-300">Shipping Policy</Link></li>
             <li><Link to="/policies/returns" className="hover:text-gold-300">Returns &amp; Warranty</Link></li>
             <li><Link to="/policies/privacy" className="hover:text-gold-300">Privacy Policy</Link></li>

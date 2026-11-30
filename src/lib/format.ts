@@ -21,8 +21,3 @@ export const slugify = (value: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '')
-
-export const SHIPPING_FLAT = 99
-export const FREE_SHIPPING_THRESHOLD = 2000
-
-export const calcShipping = (subtotal: number) => (subtotal === 0 || subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FLAT)
