@@ -1,5 +1,5 @@
 import { Link, NavLink } from 'react-router-dom'
-import { Boxes, LayoutDashboard, Package, ReceiptText, ShieldAlert, Tag } from 'lucide-react'
+import { Boxes, LayoutDashboard, Package, ReceiptText, RotateCcw, ShieldAlert, Tag } from 'lucide-react'
 import { cn } from '@/lib/format'
 import { isApiError } from '@/lib/apiError'
 import { PRODUCT_STATUS_LABELS, type ProductStatus } from '@/types/catalog'
@@ -11,6 +11,7 @@ export default function SellerNav() {
     { to: '/seller/products', label: 'Products', icon: Package, end: false },
     { to: '/seller/inventory', label: 'Inventory', icon: Boxes, end: true },
     { to: '/seller/orders', label: 'Orders', icon: ReceiptText, end: false },
+    { to: '/seller/returns', label: 'Returns', icon: RotateCcw, end: false },
     { to: '/seller/coupons', label: 'Coupons', icon: Tag, end: true },
   ]
   return (

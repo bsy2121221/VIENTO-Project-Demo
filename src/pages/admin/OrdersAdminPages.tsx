@@ -10,8 +10,13 @@ import type { PagedResult } from '@/lib/apiClient'
 import { formatDateTime } from '@/lib/format'
 import { OrderDetailView } from '@/pages/store/OrdersPages'
 import { formatPrice2 } from '@/pages/store/CartPage'
+import { ReasonDialog } from '@/components/orders/FulfilmentUi'
+import { useToast } from '@/context/ToastContext'
+import { errorMessage } from '@/components/seller/SellerNav'
+import { adminFulfilmentService } from '@/services/fulfilmentService'
+import { BUYER_CANCEL_REASONS } from '@/types/fulfilment'
 
-/** All orders (needs orders.manage). Read-only in Phase 4: accept, ship, cancel and refunds arrive in Phase 5. */
+/** All orders (needs orders.manage). The detail page has the fulfilment actions for every seller part of the order. */
 export function OrdersAdminPage() {
   const [params, setParams] = useState<OrderListParams>({ pageNumber: 1, pageSize: 20, sortBy: 'placedAt', sortDir: 'desc' })
   const [search, setSearch] = useState('')
@@ -35,7 +40,7 @@ export function OrdersAdminPage() {
 
   return (
     <>
-      <AdminPageHeader title="Orders" description="Every order placed on the marketplace. Fulfilment, cancellations and refunds arrive in Phase 5." />
+      <AdminPageHeader title="Orders" description="Every order placed on the marketplace. Open an order to accept, ship, cancel or update delivery for any seller." />
       <div className="card mb-4 flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
         <form
           className="relative flex-1"
@@ -171,9 +176,51 @@ export function OrderDetailAdminPage() {
       <AdminPageHeader
         title={`Order ${order.orderNumber}`}
         description={`Placed ${formatDateTime(order.placedAt)} by ${order.buyerName} (${order.buyerMobile}${order.buyerEmail ? `, ${order.buyerEmail}` : ''})`}
-        actions={<OrderStatusBadge status={order.status} />}
+        actions={
+          <div className="flex items-center gap-2">
+            <OrderStatusBadge status={order.status} />
+            <AdminCancelButton order={order} onDone={() => void load()} />
+          </div>
+        }
       />
-      <OrderDetailView order={order} audience="admin" />
+      <OrderDetailView order={order} audience="admin" onChanged={() => void load()} />
+    </>
+  )
+}
+
+/** Cancels every line of the order that has not shipped yet (refunds the buyer when paid online). */
+function AdminCancelButton({ order, onDone }: { order: OrderDetail; onDone: () => void }) {
+  const toast = useToast()
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const cancellable = order.sellerOrders.some((so) => so.allowedActions.includes('cancel'))
+  if (!cancellable) return null
+  return (
+    <>
+      <button className="btn btn-outline btn-sm text-red-700" onClick={() => setOpen(true)}>
+        Cancel order
+      </button>
+      <ReasonDialog
+        open={open}
+        title={`Cancel ${order.orderNumber}`}
+        reasons={[...BUYER_CANCEL_REASONS]}
+        busy={busy}
+        confirmLabel="Cancel all unshipped items"
+        onClose={() => setOpen(false)}
+        onSubmit={async (code, note) => {
+          setBusy(true)
+          try {
+            const r = await adminFulfilmentService.cancelOrder(order.orderNumber, { reasonCode: code, reason: note })
+            toast.success('Order cancelled', r.refundAmount > 0 ? `Refund of ${formatPrice2(r.refundAmount)} started.` : `${r.cancelledItems} item(s) cancelled.`)
+            setOpen(false)
+            onDone()
+          } catch (e) {
+            toast.error('Could not cancel', errorMessage(e, 'Please try again.'))
+          } finally {
+            setBusy(false)
+          }
+        }}
+      />
     </>
   )
 }

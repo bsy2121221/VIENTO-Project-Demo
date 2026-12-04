@@ -1,6 +1,7 @@
 // Phase 4 API types: cart, coupons, checkout, payments and orders. They mirror the API DTOs one to one
-// (enums arrive as camelCase strings).
+// (enums arrive as camelCase strings). Phase 5 adds the fulfilment fields (see ./fulfilment).
 import type { ProductCardItem, SellerRef } from './catalog'
+import type { CancellationInfo, DocumentRef, OrderReturnSummary, Parcel, RefundSummary, Shipment } from './fulfilment'
 
 export type CouponType = 'flat' | 'percent' | 'freeShipping'
 export type CouponFunding = 'platform' | 'seller'
@@ -267,6 +268,10 @@ export interface SellerOrderListItem {
   shipPincode?: string
   firstItemName?: string
   firstItemImageUrl?: string
+  acceptBy?: string
+  shippedAt?: string
+  deliveredAt?: string
+  openReturns: number
 }
 
 export interface OrderItem {
@@ -287,7 +292,28 @@ export interface OrderItem {
   lineTotal: number
   returnPolicyDays: number
   status: OrderStatus
+  /** Order line id (used to cancel or return the line). */
+  id: number
+  returnedQty: number
+  canCancel: boolean
+  returnableQty: number
+  returnBy?: string
+  cancellation?: CancellationInfo
 }
+
+/** Seller and admin actions on a seller order, as returned by the API. */
+export type FulfilmentAction =
+  | 'accept'
+  | 'pack'
+  | 'createShipment'
+  | 'selfShip'
+  | 'cancelShipment'
+  | 'dispatch'
+  | 'outForDelivery'
+  | 'delivered'
+  | 'deliveryFailed'
+  | 'rto'
+  | 'cancel'
 
 export interface SellerOrder {
   subOrderNumber: string
@@ -302,6 +328,18 @@ export interface SellerOrder {
   tax: number
   total: number
   items: OrderItem[]
+  acceptedAt?: string
+  packedAt?: string
+  shippedAt?: string
+  deliveredAt?: string
+  cancelledAt?: string
+  acceptBy?: string
+  parcel?: Parcel
+  codAmount?: number
+  shipments: Shipment[]
+  invoice?: DocumentRef
+  creditNotes: DocumentRef[]
+  allowedActions: FulfilmentAction[]
 }
 
 export interface OrderDetail {
@@ -346,10 +384,19 @@ export interface OrderDetail {
     amount: number
     paidAt?: string
   }
+  refundedTotal: number
+  deliveredAt?: string
+  cancelledAt?: string
+  canCancel: boolean
+  canReturn: boolean
+  refunds: RefundSummary[]
+  returns: OrderReturnSummary[]
 }
 
 export interface OrderListParams {
   status?: OrderStatus
+  /** Seller panel tabs: comma-separated statuses, e.g. "packed,readyToShip". */
+  statuses?: string
   paymentStatus?: PaymentStatus
   paymentMethod?: PaymentMethod
   search?: string

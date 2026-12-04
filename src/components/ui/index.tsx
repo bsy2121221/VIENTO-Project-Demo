@@ -125,6 +125,9 @@ const ORDER_STATUS_STYLES: Partial<Record<OrderStatus, string>> = {
   outForDelivery: 'bg-sky-50 text-sky-700 ring-sky-600/20',
   delivered: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
   cancelled: 'bg-red-50 text-red-700 ring-red-600/20',
+  returnRequested: 'bg-sky-50 text-sky-700 ring-sky-600/20',
+  returned: 'bg-slate-100 text-slate-700 ring-slate-400/30',
+  rto: 'bg-red-50 text-red-700 ring-red-600/20',
 }
 const PAYMENT_STYLES: Record<PaymentStatus, string> = {
   pending: 'bg-amber-50 text-amber-800 ring-amber-600/25',

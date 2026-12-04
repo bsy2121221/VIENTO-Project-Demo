@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { ArrowRight, CalendarClock, FileSearch, MapPin, PackageSearch, Receipt } from 'lucide-react'
+import { ArrowRight, CalendarClock, FileSearch, MapPin, PackageSearch, Receipt, RotateCcw, Undo2, XCircle } from 'lucide-react'
 import OrderTimeline from '@/components/product/OrderTimeline'
+import {
+  CancelOrderDialog,
+  DocumentLinks,
+  FulfilmentActions,
+  RefundList,
+  ReturnRequestDialog,
+  ReturnStatusBadge,
+  ShipmentTracking,
+} from '@/components/orders/FulfilmentUi'
+import { CANCELLED_BY_LABELS, reasonLabel } from '@/types/fulfilment'
+import type { SellerOrder } from '@/types/commerce'
 import { Breadcrumbs, EmptyState, ErrorState, OrderStatusBadge, PageLoader, PaymentBadge, ProductImage } from '@/components/ui'
 import { myOrdersService } from '@/services/commerceService'
 import type { OrderDetail, OrderListItem } from '@/types/commerce'
@@ -38,7 +49,12 @@ export function MyOrdersPage() {
   return (
     <div className="container-page py-8">
       <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'My orders' }]} />
-      <h1 className="mt-4 text-3xl font-extrabold">My orders</h1>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-extrabold">My orders</h1>
+        <Link to="/returns" className="btn btn-outline btn-sm">
+          <RotateCcw className="h-4 w-4" aria-hidden /> My returns
+        </Link>
+      </div>
       {error && <ErrorState message={error} onRetry={load} />}
       {!page && !error && <PageLoader label="Loading your orders…" />}
       {page && page.items.length === 0 && (
@@ -100,11 +116,31 @@ export function MyOrdersPage() {
   )
 }
 
-/** Order details: sections per seller parcel, price breakdown, address and status timeline. Used by buyer, seller and admin pages. */
-export function OrderDetailView({ order, audience }: { order: OrderDetail; audience: 'buyer' | 'seller' | 'admin' }) {
+/**
+ * Order details: sections per seller parcel (tracking, documents, actions), price breakdown, refunds, returns, address
+ * and status timeline. Used by the buyer, seller and admin pages; sellers and admins get the fulfilment actions.
+ */
+export function OrderDetailView({ order, audience, onChanged }: { order: OrderDetail; audience: 'buyer' | 'seller' | 'admin'; onChanged?: () => void }) {
   const a = order.shippingAddress
+  const [cancelOpen, setCancelOpen] = useState(false)
+  const [returnFor, setReturnFor] = useState<SellerOrder | null>(null)
+  const refresh = () => onChanged?.()
   return (
     <>
+      {audience === 'buyer' && (order.canCancel || order.canReturn) && (
+        <div className="mt-6 flex flex-wrap gap-2">
+          {order.canCancel && (
+            <button className="btn btn-outline text-red-700" onClick={() => setCancelOpen(true)}>
+              <XCircle className="h-4 w-4" aria-hidden /> Cancel items
+            </button>
+          )}
+          {order.canReturn && order.sellerOrders.filter((so) => so.items.some((i) => i.returnableQty > 0)).length === 1 && (
+            <button className="btn btn-outline" onClick={() => setReturnFor(order.sellerOrders.find((so) => so.items.some((i) => i.returnableQty > 0)) ?? null)}>
+              <RotateCcw className="h-4 w-4" aria-hidden /> Return or exchange
+            </button>
+          )}
+        </div>
+      )}
       <div className="card mt-6 p-6 sm:p-8">
         <OrderTimeline order={order} />
       </div>
@@ -137,12 +173,49 @@ export function OrderDetailView({ order, audience }: { order: OrderDetail; audie
                         {audience !== 'buyer' && i.hsnCode && ` · HSN ${i.hsnCode}`} · GST {i.gstRate}%
                       </p>
                       {i.discount > 0 && <p className="text-xs text-emerald-700">Coupon −{formatPrice2(i.discount)}</p>}
-                      <p className="text-xs text-slate-500">{i.returnPolicyDays > 0 ? `${i.returnPolicyDays}-day return` : 'No returns'}</p>
+                      <p className="text-xs text-slate-500">
+                        {i.returnPolicyDays > 0 ? `${i.returnPolicyDays}-day return` : 'No returns'}
+                        {i.returnBy && i.returnableQty > 0 && ` · return by ${formatDate(i.returnBy)}`}
+                        {i.returnedQty > 0 && ` · ${i.returnedQty} in return`}
+                      </p>
+                      {i.cancellation && (
+                        <p className="text-xs text-red-700">
+                          Cancelled by {audience === 'buyer' ? CANCELLED_BY_LABELS[i.cancellation.by] : i.cancellation.by} · {reasonLabel(i.cancellation.reasonCode)}
+                          {i.cancellation.reason && `: ${i.cancellation.reason}`}
+                        </p>
+                      )}
                     </div>
-                    <p className="text-sm font-bold whitespace-nowrap">{formatPrice2(i.lineTotal)}</p>
+                    <div className="text-right">
+                      <p className="text-sm font-bold whitespace-nowrap">{formatPrice2(i.lineTotal)}</p>
+                      {i.status !== so.status && <OrderStatusBadge status={i.status} />}
+                    </div>
                   </li>
                 ))}
               </ul>
+              {so.shipments.length > 0 && (
+                <div className="space-y-2 border-t border-slate-100 px-5 py-4">
+                  {so.shipments.map((s) => (
+                    <ShipmentTracking key={s.id} shipment={s} devScans={audience !== 'buyer'} onChanged={refresh} />
+                  ))}
+                </div>
+              )}
+              {(so.invoice || so.creditNotes.length > 0 || (audience === 'buyer' && so.items.some((i) => i.returnableQty > 0) && order.sellerOrders.length > 1)) && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-5 py-3">
+                  <DocumentLinks invoice={so.invoice} creditNotes={so.creditNotes} />
+                  {audience === 'buyer' && so.items.some((i) => i.returnableQty > 0) && order.sellerOrders.length > 1 && (
+                    <button className="btn btn-outline btn-sm" onClick={() => setReturnFor(so)}>
+                      <RotateCcw className="h-4 w-4" aria-hidden /> Return items from {so.seller.name}
+                    </button>
+                  )}
+                </div>
+              )}
+              {audience !== 'buyer' && so.parcel && (
+                <p className="border-t border-slate-100 px-5 py-2 text-xs text-slate-500">
+                  Parcel {so.parcel.weightGrams / 1000} kg · {so.parcel.lengthCm} x {so.parcel.breadthCm} x {so.parcel.heightCm} cm
+                  {so.codAmount !== undefined && so.codAmount !== null && ` · collect ${formatPrice2(so.codAmount)} on delivery`}
+                </p>
+              )}
+              {audience !== 'buyer' && <FulfilmentActions scope={audience} sellerOrder={so} onChanged={refresh} />}
               {audience !== 'buyer' && (so.platformDiscount || so.sellerDiscount) ? (
                 <p className="border-t border-slate-100 px-5 py-2 text-xs text-slate-500">
                   Discount funded by VIENTO {formatPrice2(so.platformDiscount ?? 0)} · by seller {formatPrice2(so.sellerDiscount ?? 0)}
@@ -196,6 +269,44 @@ export function OrderDetailView({ order, audience }: { order: OrderDetail; audie
             )}
           </div>
 
+          {(order.refunds.length > 0 || order.refundedTotal > 0) && (
+            <div className="card p-6 text-sm">
+              <h2 className="flex items-center gap-2 font-bold">
+                <Undo2 className="h-4 w-4 text-navy-600" aria-hidden /> Refunds
+              </h2>
+              {order.refundedTotal > 0 && <p className="mt-1 text-xs text-slate-500">Refunded so far: {formatPrice2(order.refundedTotal)}</p>}
+              <div className="mt-3">
+                <RefundList refunds={order.refunds} />
+              </div>
+            </div>
+          )}
+
+          {order.returns.length > 0 && (
+            <div className="card p-6 text-sm">
+              <h2 className="flex items-center gap-2 font-bold">
+                <RotateCcw className="h-4 w-4 text-navy-600" aria-hidden /> Returns
+              </h2>
+              <ul className="mt-3 space-y-2">
+                {order.returns.map((r) => (
+                  <li key={r.returnNumber}>
+                    <Link
+                      to={audience === 'buyer' ? `/returns/${r.returnNumber}` : audience === 'seller' ? `/seller/returns/${r.returnNumber}` : `/admin/returns/${r.returnNumber}`}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 hover:bg-slate-100"
+                    >
+                      <span>
+                        <span className="font-semibold text-navy-900">{r.returnNumber}</span>
+                        <span className="block text-xs text-slate-500">
+                          {r.type === 'return' ? `Return · ${formatPrice2(r.refundAmount)}` : 'Exchange'} · {formatDate(r.requestedAt)}
+                        </span>
+                      </span>
+                      <ReturnStatusBadge status={r.status} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {a && (
             <div className="card p-6 text-sm">
               <h2 className="flex items-center gap-2 font-bold">
@@ -220,11 +331,20 @@ export function OrderDetailView({ order, audience }: { order: OrderDetail; audie
               <CalendarClock className="h-4 w-4 text-navy-600" aria-hidden /> Expected delivery
             </h2>
             <p className="mt-2 text-slate-600">
-              {formatDate(order.estimatedDeliveryFrom)} - {formatDate(order.estimatedDeliveryTo)}
+              {order.deliveredAt ? `Delivered on ${formatDate(order.deliveredAt)}` : `${formatDate(order.estimatedDeliveryFrom)} - ${formatDate(order.estimatedDeliveryTo)}`}
             </p>
           </div>
         </aside>
       </div>
+
+      {audience === 'buyer' && (
+        <>
+          <CancelOrderDialog order={order} open={cancelOpen} onClose={() => setCancelOpen(false)} onDone={refresh} />
+          {returnFor && (
+            <ReturnRequestDialog order={order} sellerOrder={returnFor} open={returnFor !== null} onClose={() => setReturnFor(null)} onDone={refresh} />
+          )}
+        </>
+      )}
     </>
   )
 }
@@ -275,7 +395,7 @@ export function OrderTrackingPage() {
         </div>
         <OrderStatusBadge status={order.status} />
       </div>
-      <OrderDetailView order={order} audience="buyer" />
+      <OrderDetailView order={order} audience="buyer" onChanged={() => void load()} />
     </div>
   )
 }

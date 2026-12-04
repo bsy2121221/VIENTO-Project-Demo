@@ -15,6 +15,9 @@ import CartPage from '@/pages/store/CartPage'
 import CheckoutPage from '@/pages/store/CheckoutPage'
 import OrderConfirmationPage from '@/pages/store/OrderConfirmationPage'
 import { MyOrdersPage, OrderTrackingPage, TrackOrderPage } from '@/pages/store/OrdersPages'
+import { MyReturnsPage, ReturnDetailPage } from '@/pages/store/ReturnsPages'
+import { SellerReturnDetailPage, SellerReturnsPage } from '@/pages/seller/SellerReturnsPages'
+import { RefundsAdminPage, ReturnDetailAdminPage, ReturnsAdminPage } from '@/pages/admin/ReturnsAdminPages'
 import PaymentPage from '@/pages/store/PaymentPage'
 import WishlistPage from '@/pages/store/WishlistPage'
 import CouponsAdminPage from '@/pages/admin/CouponsAdminPage'
@@ -197,6 +200,38 @@ export default function App() {
                         </RequireCustomer>
                       }
                     />
+                    <Route
+                      path="returns"
+                      element={
+                        <RequireCustomer>
+                          <MyReturnsPage />
+                        </RequireCustomer>
+                      }
+                    />
+                    <Route
+                      path="returns/:returnNumber"
+                      element={
+                        <RequireCustomer>
+                          <ReturnDetailPage />
+                        </RequireCustomer>
+                      }
+                    />
+                    <Route
+                      path="seller/returns"
+                      element={
+                        <RequireSeller>
+                          <SellerReturnsPage />
+                        </RequireSeller>
+                      }
+                    />
+                    <Route
+                      path="seller/returns/:returnNumber"
+                      element={
+                        <RequireSeller>
+                          <SellerReturnDetailPage />
+                        </RequireSeller>
+                      }
+                    />
                     <Route path="track" element={<TrackOrderPage />} />
                     <Route path="policies/:slug" element={<PolicyPage />} />
                     <Route path="*" element={<NotFoundPage />} />
@@ -219,6 +254,9 @@ export default function App() {
                     <Route path="orders" element={<OrdersAdminPage />} />
                     <Route path="orders/:id" element={<OrderDetailAdminPage />} />
                     <Route path="coupons" element={<CouponsAdminPage />} />
+                    <Route path="returns" element={<ReturnsAdminPage />} />
+                    <Route path="returns/:returnNumber" element={<ReturnDetailAdminPage />} />
+                    <Route path="refunds" element={<RefundsAdminPage />} />
                     <Route path="*" element={<NotFoundPage />} />
                   </Route>
                 </Routes>

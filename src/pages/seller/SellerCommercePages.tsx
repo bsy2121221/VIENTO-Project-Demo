@@ -11,22 +11,34 @@ import { formatDateTime } from '@/lib/format'
 import { OrderDetailView } from '@/pages/store/OrdersPages'
 import { formatPrice2 } from '@/pages/store/CartPage'
 
-/** Seller > Orders: the seller's part of each order (read-only; accept/pack/ship arrive in Phase 5). */
+const ORDER_TABS = [
+  { key: 'placed', label: 'To accept', statuses: 'placed' },
+  { key: 'confirmed', label: 'To pack', statuses: 'confirmed' },
+  { key: 'toShip', label: 'To ship', statuses: 'packed,readyToShip' },
+  { key: 'transit', label: 'In transit', statuses: 'shipped,outForDelivery' },
+  { key: 'delivered', label: 'Delivered', statuses: 'delivered' },
+  { key: 'closed', label: 'Cancelled / RTO', statuses: 'cancelled,rto' },
+  { key: 'all', label: 'All', statuses: undefined },
+] as const
+
+/** Seller > Orders: the seller's part of each order, by fulfilment step. Open an order to accept, pack and ship it. */
 export function SellerOrdersPage() {
   const [page, setPage] = useState<PagedResult<SellerOrderListItem> | null>(null)
   const [pageNumber, setPageNumber] = useState(1)
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState<string | undefined>()
+  const [tab, setTab] = useState<(typeof ORDER_TABS)[number]['key']>('placed')
   const [error, setError] = useState<unknown>(null)
 
   const load = useCallback(async () => {
     setError(null)
     try {
-      setPage(await sellerOrdersService.list({ pageNumber, pageSize: 20, search: query }))
+      const statuses = ORDER_TABS.find((t) => t.key === tab)?.statuses
+      setPage(await sellerOrdersService.list({ pageNumber, pageSize: 20, search: query, statuses }))
     } catch (e) {
       setError(e)
     }
-  }, [pageNumber, query])
+  }, [pageNumber, query, tab])
 
   useEffect(() => {
     void load()
@@ -41,6 +53,22 @@ export function SellerOrdersPage() {
         <NotApprovedPanel />
       ) : (
         <>
+          <div className="no-scrollbar mb-4 flex gap-1 overflow-x-auto" role="tablist" aria-label="Order status">
+            {ORDER_TABS.map((t) => (
+              <button
+                key={t.key}
+                role="tab"
+                aria-selected={tab === t.key}
+                onClick={() => {
+                  setTab(t.key)
+                  setPageNumber(1)
+                }}
+                className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold ${tab === t.key ? 'bg-navy-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
           <form
             className="relative mb-4 max-w-md"
             onSubmit={(e) => {
@@ -56,7 +84,7 @@ export function SellerOrdersPage() {
           {!page && error === null && <PageLoader label="Loading orders…" />}
           {page && (
             <div className="card divide-y divide-slate-100">
-              {page.items.length === 0 && <p className="p-10 text-center text-sm text-slate-500">No orders yet. New orders also arrive by SMS.</p>}
+              {page.items.length === 0 && <p className="p-10 text-center text-sm text-slate-500">No orders here. New orders also arrive by SMS.</p>}
               {page.items.map((o) => (
                 <Link key={o.sellerOrderId} to={`/seller/orders/${o.subOrderNumber}`} className="flex flex-wrap items-center gap-4 p-4 hover:bg-slate-50">
                   <ProductImage src={o.firstItemImageUrl} alt="" className="h-12 w-12 rounded-lg" />
@@ -68,6 +96,8 @@ export function SellerOrdersPage() {
                     <p className="text-xs text-slate-500">
                       {formatDateTime(o.placedAt)} · {o.itemCount} item{o.itemCount === 1 ? '' : 's'} · ship to {o.shipCity} {o.shipPincode}
                     </p>
+                    {o.acceptBy && <p className="text-xs font-semibold text-amber-700">Accept by {formatDateTime(o.acceptBy)}</p>}
+                    {o.openReturns > 0 && <p className="text-xs font-semibold text-sky-700">{o.openReturns} open return{o.openReturns === 1 ? '' : 's'}</p>}
                   </div>
                   <PaymentBadge status={o.paymentStatus} method={o.paymentMethod} />
                   <OrderStatusBadge status={o.status} />
@@ -123,7 +153,7 @@ export function SellerOrderDetailPage() {
           <p className="mt-1 text-sm text-slate-500">
             Placed {formatDateTime(order.placedAt)} by {order.buyerName}
           </p>
-          <OrderDetailView order={order} audience="seller" />
+          <OrderDetailView order={order} audience="seller" onChanged={() => void load()} />
         </>
       )}
     </div>

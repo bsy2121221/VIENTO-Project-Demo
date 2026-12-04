@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronDown, Heart, LogIn, LogOut, Mail, MapPin, Menu, Phone, Receipt, Search, ShieldCheck, ShoppingBag, Store, Truck, User, UserCog, X } from 'lucide-react'
+import { ChevronDown, Heart, LogIn, LogOut, Mail, MapPin, Menu, Phone, Receipt, RotateCcw, Search, ShieldCheck, ShoppingBag, Store, Truck, User, UserCog, X } from 'lucide-react'
 import { Logo } from '@/components/ui'
 import { useCart } from '@/context/CartContext'
 import { useCustomerAuth } from '@/context/CustomerAuthContext'
@@ -23,6 +23,7 @@ const ACCOUNT_LINKS = [
   { to: '/account/profile', label: 'My Profile', icon: UserCog },
   { to: '/account/addresses', label: 'My Addresses', icon: MapPin },
   { to: '/orders', label: 'My Orders', icon: Receipt },
+  { to: '/returns', label: 'My Returns', icon: RotateCcw },
   { to: '/account/wishlist', label: 'My Wishlist', icon: Heart },
 ]
 

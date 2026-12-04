@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { Boxes, ExternalLink, LayoutDashboard, LayoutGrid, LogOut, Menu, Package, ShoppingCart, SlidersHorizontal, Store, Tag, X } from 'lucide-react'
+import { Boxes, ExternalLink, LayoutDashboard, LayoutGrid, LogOut, Menu, Package, RotateCcw, ShoppingCart, SlidersHorizontal, Store, Tag, Undo2, X } from 'lucide-react'
 import { Logo, PageLoader } from '@/components/ui'
 import { useAdminAuth } from '@/context/AdminAuthContext'
 import { adminCatalogService } from '@/services/catalogService'
@@ -45,6 +45,8 @@ export default function AdminLayout() {
     { to: '/admin/sellers', label: 'Sellers', icon: Store, badge: badges.sellers || undefined },
     { to: '/admin/inventory', label: 'Inventory', icon: Boxes, badge: badges.lowStock || undefined },
     { to: '/admin/orders', label: 'Orders', icon: ShoppingCart },
+    { to: '/admin/returns', label: 'Returns', icon: RotateCcw },
+    { to: '/admin/refunds', label: 'Refunds', icon: Undo2 },
     { to: '/admin/coupons', label: 'Coupons', icon: Tag },
   ]
 
