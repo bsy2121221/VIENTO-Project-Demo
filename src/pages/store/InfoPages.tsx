@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Clock, Gift, Mail, MapPin, Phone, Send, ShieldCheck, Truck, Wrench } from 'lucide-react'
+import { Clock, Gift, LifeBuoy, Mail, MapPin, MessageSquarePlus, Phone, Send, ShieldCheck, Truck, Wrench } from 'lucide-react'
 import { Breadcrumbs, DemoNotice, Field, Spinner } from '@/components/ui'
 import { useCustomerAuth } from '@/context/CustomerAuthContext'
 import { useToast } from '@/context/ToastContext'
@@ -110,7 +110,42 @@ export function ContactPage() {
         <p className="mt-1 text-slate-600">Questions about a product, a bulk order or an existing order? We are happy to help.</p>
       </div>
       <div className="grid gap-8 lg:grid-cols-3">
+        {user ? (
+          // Signed-in customers get a real support ticket (tracked, with replies and SMS updates).
+          <div className="card flex flex-col items-start gap-4 p-6 sm:p-8 lg:col-span-2">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-navy-900 text-gold-300">
+              <LifeBuoy className="h-6 w-6" aria-hidden />
+            </span>
+            <h2 className="text-xl font-extrabold">Raise a support ticket</h2>
+            <p className="text-sm text-slate-600">
+              Tell us about an order, a delivery, a return or your account. Our team replies within 24 hours and you can follow the whole conversation in My
+              tickets. Attach photos if something arrived damaged.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Link to="/account/tickets/new" className="btn btn-primary">
+                <MessageSquarePlus className="h-4 w-4" aria-hidden /> Raise a ticket
+              </Link>
+              <Link to="/account/tickets" className="btn btn-outline">
+                My tickets
+              </Link>
+              <Link to="/help" className="btn btn-outline">
+                Help centre
+              </Link>
+            </div>
+          </div>
+        ) : (
         <form onSubmit={submit} noValidate className="card space-y-5 p-6 sm:p-8 lg:col-span-2">
+          <p className="rounded-lg bg-navy-50 px-4 py-3 text-sm text-navy-800">
+            Have an order with us?{' '}
+            <Link to="/login" state={{ from: '/account/tickets/new' }} className="font-semibold underline">
+              Sign in
+            </Link>{' '}
+            to raise a support ticket and track our replies, or visit the{' '}
+            <Link to="/help" className="font-semibold underline">
+              help centre
+            </Link>
+            .
+          </p>
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Name" htmlFor="contact-name" error={errors.name}>
               <input {...input('name')} autoComplete="name" />
@@ -129,6 +164,7 @@ export function ContactPage() {
             {busy ? <Spinner className="h-4 w-4" /> : <Send className="h-4 w-4" aria-hidden />} Send message
           </button>
         </form>
+        )}
 
         <aside className="space-y-4">
           {[

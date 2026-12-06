@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { ArrowRight, CalendarClock, FileSearch, MapPin, PackageSearch, Receipt, RotateCcw, Undo2, XCircle } from 'lucide-react'
+import { ArrowRight, CalendarClock, FileSearch, LifeBuoy, MapPin, PackageSearch, Receipt, RotateCcw, Undo2, XCircle } from 'lucide-react'
 import OrderTimeline from '@/components/product/OrderTimeline'
 import {
   CancelOrderDialog,
@@ -127,7 +127,7 @@ export function OrderDetailView({ order, audience, onChanged }: { order: OrderDe
   const refresh = () => onChanged?.()
   return (
     <>
-      {audience === 'buyer' && (order.canCancel || order.canReturn) && (
+      {audience === 'buyer' && (
         <div className="mt-6 flex flex-wrap gap-2">
           {order.canCancel && (
             <button className="btn btn-outline text-red-700" onClick={() => setCancelOpen(true)}>
@@ -139,6 +139,9 @@ export function OrderDetailView({ order, audience, onChanged }: { order: OrderDe
               <RotateCcw className="h-4 w-4" aria-hidden /> Return or exchange
             </button>
           )}
+          <Link to={`/account/tickets/new?order=${encodeURIComponent(order.orderNumber)}`} className="btn btn-outline">
+            <LifeBuoy className="h-4 w-4" aria-hidden /> Need help?
+          </Link>
         </div>
       )}
       <div className="card mt-6 p-6 sm:p-8">
@@ -188,6 +191,11 @@ export function OrderDetailView({ order, audience, onChanged }: { order: OrderDe
                     <div className="text-right">
                       <p className="text-sm font-bold whitespace-nowrap">{formatPrice2(i.lineTotal)}</p>
                       {i.status !== so.status && <OrderStatusBadge status={i.status} />}
+                      {audience === 'buyer' && so.deliveredAt && i.status !== 'cancelled' && (
+                        <Link to={`/account/reviews?item=${i.id}`} className="mt-1 block text-xs font-semibold text-navy-700 hover:underline">
+                          Rate &amp; review
+                        </Link>
+                      )}
                     </div>
                   </li>
                 ))}

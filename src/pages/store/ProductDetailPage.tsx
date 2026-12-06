@@ -14,6 +14,7 @@ import { WishlistButton } from '@/context/WishlistContext'
 import { DeliveryCheck } from '@/components/product/DeliveryCheck'
 import { hasRole, useSession } from '@/lib/tokenStore'
 import { wishlistService } from '@/services/commerceService'
+import { ProductQuestionsSection, ProductReviewsSection, StarRating } from '@/components/reviews/ReviewUi'
 
 /** Variant whose options match the selection exactly (one value per option). */
 const findVariant = (product: ProductDetail, selected: Record<number, number>) =>
@@ -187,6 +188,12 @@ export default function ProductDetailPage() {
         <div>
           <CategoryLabel category={root ? { name: product.categoryName, color: root.color } : undefined} className="text-xs" />
           <h1 className="mt-2 text-3xl leading-tight font-extrabold sm:text-4xl">{product.name}</h1>
+          {product.ratingCount > 0 && (
+            <a href="#reviews" className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-navy-700 hover:underline">
+              <StarRating value={product.avgRating} />
+              {product.avgRating.toFixed(1)} · {product.ratingCount} {product.ratingCount === 1 ? 'rating' : 'ratings'}
+            </a>
+          )}
           <p className="mt-2 text-sm text-slate-500">
             {product.brandName && <>Brand: <span className="font-semibold text-navy-900">{product.brandName}</span> · </>}
             Product code {product.productCode}
@@ -376,6 +383,9 @@ export default function ProductDetailPage() {
           )}
         </div>
       </section>
+
+      <ProductReviewsSection productId={product.id} productName={product.name} />
+      <ProductQuestionsSection productId={product.id} />
 
       {related.length > 0 && (
         <section className="mt-8" aria-labelledby="related-heading">

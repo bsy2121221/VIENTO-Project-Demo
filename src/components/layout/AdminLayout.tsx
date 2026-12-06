@@ -1,6 +1,29 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { Boxes, ExternalLink, LayoutDashboard, LayoutGrid, LogOut, Menu, Package, RotateCcw, ShoppingCart, SlidersHorizontal, Store, Tag, Undo2, X } from 'lucide-react'
+import {
+  BellRing,
+  Boxes,
+  ExternalLink,
+  FileText,
+  Home,
+  Image,
+  LayoutDashboard,
+  LayoutGrid,
+  LifeBuoy,
+  LogOut,
+  Menu,
+  MessageCircleQuestion,
+  Package,
+  RotateCcw,
+  Settings,
+  ShoppingCart,
+  SlidersHorizontal,
+  Star,
+  Store,
+  Tag,
+  Undo2,
+  X,
+} from 'lucide-react'
 import { Logo, PageLoader } from '@/components/ui'
 import { useAdminAuth } from '@/context/AdminAuthContext'
 import { adminCatalogService } from '@/services/catalogService'
@@ -37,7 +60,8 @@ export default function AdminLayout() {
     }
   }, [location.pathname])
 
-  const NAV = [
+  const perms = session?.permissions ?? []
+  const ALL_NAV: Array<{ to: string; label: string; icon: typeof Tag; end?: boolean; badge?: number; perm?: string }> = [
     { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/admin/products', label: 'Products', icon: Package, badge: badges.products || undefined },
     { to: '/admin/categories', label: 'Categories', icon: LayoutGrid },
@@ -48,7 +72,17 @@ export default function AdminLayout() {
     { to: '/admin/returns', label: 'Returns', icon: RotateCcw },
     { to: '/admin/refunds', label: 'Refunds', icon: Undo2 },
     { to: '/admin/coupons', label: 'Coupons', icon: Tag },
+    { to: '/admin/reviews', label: 'Reviews', icon: Star, perm: 'reviews.manage' },
+    { to: '/admin/questions', label: 'Questions', icon: MessageCircleQuestion, perm: 'reviews.manage' },
+    { to: '/admin/tickets', label: 'Support tickets', icon: LifeBuoy, perm: 'support.manage' },
+    { to: '/admin/home', label: 'Home page', icon: Home, perm: 'content.manage' },
+    { to: '/admin/banners', label: 'Banners', icon: Image, perm: 'content.manage' },
+    { to: '/admin/pages', label: 'Pages', icon: FileText, perm: 'content.manage' },
+    { to: '/admin/notifications', label: 'Notifications', icon: BellRing, perm: 'content.manage' },
+    { to: '/admin/settings', label: 'Settings', icon: Settings, perm: 'settings.manage' },
   ]
+  // Phase 6 screens are shown only with their permission (sign in again after the Phase 6 deploy to get new permissions).
+  const NAV = ALL_NAV.filter((n) => !n.perm || perms.includes(n.perm))
 
   const sidebar = (
     <div className="flex h-full flex-col">
@@ -56,7 +90,7 @@ export default function AdminLayout() {
         <Logo light />
         <span className="demo-badge border-gold-400/40 bg-gold-400/10 text-gold-300">Admin</span>
       </div>
-      <nav aria-label="Admin" className="mt-4 flex-1 space-y-1 px-3">
+      <nav aria-label="Admin" className="mt-4 flex-1 space-y-1 overflow-y-auto px-3">
         {NAV.map((n) => (
           <NavLink
             key={n.to}

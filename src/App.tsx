@@ -22,10 +22,20 @@ import PaymentPage from '@/pages/store/PaymentPage'
 import WishlistPage from '@/pages/store/WishlistPage'
 import CouponsAdminPage from '@/pages/admin/CouponsAdminPage'
 import { SellerCouponsPage, SellerOrderDetailPage, SellerOrdersPage } from '@/pages/seller/SellerCommercePages'
-import { NotFoundPage, PolicyPage } from '@/pages/store/MiscPages'
+import { NotFoundPage } from '@/pages/store/MiscPages'
 import AccountAuthPage from '@/pages/store/AccountAuthPage'
 import { AddressesPage, ProfilePage } from '@/pages/store/AccountPages'
-import { AboutPage, ContactPage } from '@/pages/store/InfoPages'
+import { ContactPage } from '@/pages/store/InfoPages'
+import { AboutPage, CmsPageRoute, PolicyPage } from '@/pages/store/CmsPages'
+import NotificationsPage from '@/pages/store/NotificationsPage'
+import MyReviewsPage from '@/pages/store/MyReviewsPage'
+import { HelpCentrePage, MyTicketsPage, NewTicketPage, TicketDetailPage } from '@/pages/store/SupportPages'
+import { SellerQuestionsPage, SellerReviewsPage } from '@/pages/seller/SellerReviewsPages'
+import { SellerNewTicketPage, SellerTicketDetailPage, SellerTicketsPage } from '@/pages/seller/SellerTicketsPages'
+import { QuestionsAdminPage, ReviewsAdminPage } from '@/pages/admin/ReviewsAdminPages'
+import { TicketDetailAdminPage, TicketsAdminPage } from '@/pages/admin/TicketsAdminPages'
+import { BannersAdminPage, HomeSectionsAdminPage, PagesAdminPage, SettingsAdminPage } from '@/pages/admin/ContentAdminPages'
+import NotificationsAdminPage from '@/pages/admin/NotificationsAdminPage'
 import { SellPage, SellerShopPage } from '@/pages/store/SellerPages'
 import SellerOnboardingPage, { RequireSeller } from '@/pages/seller/SellerOnboardingPage'
 import SellerDashboardPage from '@/pages/seller/SellerDashboardPage'
@@ -232,6 +242,20 @@ export default function App() {
                         </RequireSeller>
                       }
                     />
+                    {/* Phase 6: notifications, reviews, help centre and support tickets, CMS pages */}
+                    <Route path="account/notifications" element={<RequireCustomer><NotificationsPage /></RequireCustomer>} />
+                    <Route path="account/reviews" element={<RequireCustomer><MyReviewsPage /></RequireCustomer>} />
+                    <Route path="account/tickets" element={<RequireCustomer><MyTicketsPage /></RequireCustomer>} />
+                    <Route path="account/tickets/new" element={<RequireCustomer><NewTicketPage /></RequireCustomer>} />
+                    <Route path="account/tickets/:ticketNumber" element={<RequireCustomer><TicketDetailPage /></RequireCustomer>} />
+                    <Route path="seller/notifications" element={<RequireSeller><NotificationsPage /></RequireSeller>} />
+                    <Route path="seller/reviews" element={<RequireSeller><SellerReviewsPage /></RequireSeller>} />
+                    <Route path="seller/questions" element={<RequireSeller><SellerQuestionsPage /></RequireSeller>} />
+                    <Route path="seller/tickets" element={<RequireSeller><SellerTicketsPage /></RequireSeller>} />
+                    <Route path="seller/tickets/new" element={<RequireSeller><SellerNewTicketPage /></RequireSeller>} />
+                    <Route path="seller/tickets/:ticketNumber" element={<RequireSeller><SellerTicketDetailPage /></RequireSeller>} />
+                    <Route path="help" element={<HelpCentrePage />} />
+                    <Route path="pages/:slug" element={<CmsPageRoute />} />
                     <Route path="track" element={<TrackOrderPage />} />
                     <Route path="policies/:slug" element={<PolicyPage />} />
                     <Route path="*" element={<NotFoundPage />} />
@@ -257,6 +281,15 @@ export default function App() {
                     <Route path="returns" element={<ReturnsAdminPage />} />
                     <Route path="returns/:returnNumber" element={<ReturnDetailAdminPage />} />
                     <Route path="refunds" element={<RefundsAdminPage />} />
+                    <Route path="reviews" element={<ReviewsAdminPage />} />
+                    <Route path="questions" element={<QuestionsAdminPage />} />
+                    <Route path="tickets" element={<TicketsAdminPage />} />
+                    <Route path="tickets/:ticketNumber" element={<TicketDetailAdminPage />} />
+                    <Route path="home" element={<HomeSectionsAdminPage />} />
+                    <Route path="banners" element={<BannersAdminPage />} />
+                    <Route path="pages" element={<PagesAdminPage />} />
+                    <Route path="notifications" element={<NotificationsAdminPage />} />
+                    <Route path="settings" element={<SettingsAdminPage />} />
                     <Route path="*" element={<NotFoundPage />} />
                   </Route>
                 </Routes>

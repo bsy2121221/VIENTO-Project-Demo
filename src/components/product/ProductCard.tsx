@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, ShoppingCart } from 'lucide-react'
+import { ArrowRight, ShoppingCart, Star } from 'lucide-react'
 import type { ProductCardItem } from '@/types/catalog'
 import { CategoryLabel } from '@/components/marketplace'
 import { useLookups } from '@/context/StoreContext'
@@ -55,6 +55,13 @@ export default function ProductCard({ product, showShopNow = false }: { product:
           </Link>
         </h3>
         {product.seller.name && <p className="mt-1 hidden truncate text-xs text-slate-500 sm:block">by {product.seller.name}</p>}
+        {product.ratingCount > 0 && (
+          <p className="mt-1 inline-flex items-center gap-1 text-xs text-slate-600" aria-label={`Rated ${product.avgRating.toFixed(1)} out of 5 by ${product.ratingCount} customers`}>
+            <Star className="h-3.5 w-3.5 fill-current text-gold-400" aria-hidden />
+            <span className="font-semibold text-navy-900">{product.avgRating.toFixed(1)}</span>
+            <span>({product.ratingCount})</span>
+          </p>
+        )}
         <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-3 sm:gap-3 sm:pt-5">
           <div>
             {product.variantCount > 1 && <p className="hidden text-[10px] font-semibold tracking-wider text-slate-400 uppercase sm:block">From</p>}

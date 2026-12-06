@@ -1,5 +1,5 @@
 import { Link, NavLink } from 'react-router-dom'
-import { Boxes, LayoutDashboard, Package, ReceiptText, RotateCcw, ShieldAlert, Tag } from 'lucide-react'
+import { Bell, Boxes, LayoutDashboard, LifeBuoy, MessageCircleQuestion, Package, ReceiptText, RotateCcw, ShieldAlert, Star, Tag } from 'lucide-react'
 import { cn } from '@/lib/format'
 import { isApiError } from '@/lib/apiError'
 import { PRODUCT_STATUS_LABELS, type ProductStatus } from '@/types/catalog'
@@ -13,6 +13,10 @@ export default function SellerNav() {
     { to: '/seller/orders', label: 'Orders', icon: ReceiptText, end: false },
     { to: '/seller/returns', label: 'Returns', icon: RotateCcw, end: false },
     { to: '/seller/coupons', label: 'Coupons', icon: Tag, end: true },
+    { to: '/seller/reviews', label: 'Reviews', icon: Star, end: true },
+    { to: '/seller/questions', label: 'Questions', icon: MessageCircleQuestion, end: true },
+    { to: '/seller/notifications', label: 'Notifications', icon: Bell, end: true },
+    { to: '/seller/tickets', label: 'Support', icon: LifeBuoy, end: false },
   ]
   return (
     <nav aria-label="Seller panel" className="no-scrollbar mb-6 flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1">

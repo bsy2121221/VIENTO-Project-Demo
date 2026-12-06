@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronDown, Heart, LogIn, LogOut, Mail, MapPin, Menu, Phone, Receipt, RotateCcw, Search, ShieldCheck, ShoppingBag, Store, Truck, User, UserCog, X } from 'lucide-react'
+import { Bell, ChevronDown, Heart, LifeBuoy, LogIn, LogOut, Mail, MapPin, Menu, Phone, Receipt, RotateCcw, Search, ShieldCheck, ShoppingBag, Star, Store, Truck, User, UserCog, X } from 'lucide-react'
+import NotificationBell from '@/components/notifications/NotificationBell'
 import { Logo } from '@/components/ui'
 import { useCart } from '@/context/CartContext'
 import { useCustomerAuth } from '@/context/CustomerAuthContext'
@@ -11,8 +12,45 @@ import { cn } from '@/lib/format'
 import { homeFor } from '@/lib/sessionHome'
 import { useSession } from '@/lib/tokenStore'
 import { authService } from '@/services/authService'
+import { telHref, useSiteSettings } from '@/lib/siteSettings'
 
-const ANNOUNCEMENTS = ['Free shipping on orders above ₹2,000', 'Cash on delivery available', '7-day easy returns', 'Now open for sellers: list your products on VIENTo', 'Shop 10+ categories from trusted sellers']
+/** Scrolling announcement bar. Messages and the test-environment notice come from the platform settings (admin). */
+function AnnouncementBar() {
+  const settings = useSiteSettings()
+  const announcements = settings.lines('store.announcements')
+  const demoNotice = settings.get('store.demoNotice').trim()
+  if (announcements.length === 0 && !demoNotice) return null
+  return (
+    <div className="bg-rainbow flex h-9 items-center overflow-hidden text-[13px] font-medium text-white">
+      <p className="sr-only">{[demoNotice, ...announcements].filter(Boolean).join('. ')}.</p>
+      <div className="animate-marquee flex w-max shrink-0 hover:[animation-play-state:paused]" aria-hidden>
+        {[0, 1].map((copy) => (
+          <div key={copy} className="flex shrink-0 items-center">
+            {demoNotice && (
+              <span className="flex items-center px-6">
+                <span className="demo-badge mr-2 border-white/40 bg-white/15 text-white">Client demo</span>
+                {demoNotice}
+              </span>
+            )}
+            {announcements.map((a, i) => (
+              <span key={`${i}-${a}`} className="flex items-center gap-6 px-6 whitespace-nowrap">
+                <span className="text-white/70">✦</span> {a}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+const SOCIAL: Array<{ key: string; label: string }> = [
+  { key: 'social.instagram', label: 'Instagram' },
+  { key: 'social.facebook', label: 'Facebook' },
+  { key: 'social.youtube', label: 'YouTube' },
+  { key: 'social.x', label: 'X' },
+  { key: 'social.linkedin', label: 'LinkedIn' },
+]
 
 const NAV = [
   { to: '/about', label: 'About Us' },
@@ -25,6 +63,9 @@ const ACCOUNT_LINKS = [
   { to: '/orders', label: 'My Orders', icon: Receipt },
   { to: '/returns', label: 'My Returns', icon: RotateCcw },
   { to: '/account/wishlist', label: 'My Wishlist', icon: Heart },
+  { to: '/account/reviews', label: 'My Reviews', icon: Star },
+  { to: '/account/notifications', label: 'Notifications', icon: Bell },
+  { to: '/account/tickets', label: 'Help & Tickets', icon: LifeBuoy },
 ]
 
 const initials = (name: string) =>
@@ -206,24 +247,7 @@ function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-      <div className="bg-rainbow flex h-9 items-center overflow-hidden text-[13px] font-medium text-white">
-        <p className="sr-only">Test environment: online payments are simulated. {ANNOUNCEMENTS.join('. ')}.</p>
-        <div className="animate-marquee flex w-max shrink-0 hover:[animation-play-state:paused]" aria-hidden>
-          {[0, 1].map((copy) => (
-            <div key={copy} className="flex shrink-0 items-center">
-              <span className="flex items-center px-6">
-                <span className="demo-badge mr-2 border-white/40 bg-white/15 text-white">Client demo</span>
-                Test environment: payments are simulated
-              </span>
-              {ANNOUNCEMENTS.map((a) => (
-                <span key={a} className="flex items-center gap-6 px-6 whitespace-nowrap">
-                  <span className="text-white/70">✦</span> {a}
-                </span>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
+      <AnnouncementBar />
       <div className="container-page flex h-16 items-center gap-6 lg:h-[72px]">
         <Logo />
         <nav aria-label="Main" className="hidden items-center gap-7 lg:flex">
@@ -303,6 +327,7 @@ function Header() {
           <Link to="/sell" className="hidden items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-fuchsia-700 transition hover:bg-fuchsia-50 xl:inline-flex">
             <Store className="h-4 w-4" aria-hidden /> Become a Seller
           </Link>
+          <NotificationBell />
           <AccountMenu />
           <Link to="/cart" className="relative rounded-full p-2.5 text-navy-900 transition hover:bg-navy-50" aria-label={`Cart, ${count} item${count === 1 ? '' : 's'}`}>
             <ShoppingBag className="h-5 w-5" />
@@ -372,12 +397,18 @@ function Header() {
 
 function Footer() {
   const { categories } = useCatalog()
+  const settings = useSiteSettings()
+  const phone = settings.get('support.phone')
+  const email = settings.get('support.email')
+  const address = settings.get('company.address')
+  const phoneHref = telHref(phone)
+  const social = SOCIAL.map((s) => ({ ...s, url: settings.get(s.key) })).filter((s) => /^https?:\/\//i.test(s.url))
   return (
     <footer className="mt-24 bg-navy-950 text-navy-200">
       <div className="container-page grid gap-10 py-16 sm:grid-cols-2 lg:grid-cols-12">
         <div className="lg:col-span-4">
           <Logo light />
-          <p className="mt-4 max-w-xs text-sm leading-relaxed text-navy-300">A growing marketplace for home, kitchen, fashion, tools and more, from VIENTo and trusted sellers across India.</p>
+          {settings.get('store.footerAbout') && <p className="mt-4 max-w-xs text-sm leading-relaxed text-navy-300">{settings.get('store.footerAbout')}</p>}
           <div className="mt-6 flex flex-wrap gap-4 text-xs text-navy-300">
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="h-4 w-4 text-gold-300" aria-hidden /> 1-year guarantee
@@ -418,33 +449,64 @@ function Footer() {
           <ul className="mt-4 space-y-2.5 text-sm">
             <li><Link to="/about" className="hover:text-gold-300">About Us</Link></li>
             <li><Link to="/contact" className="hover:text-gold-300">Contact Us</Link></li>
+            <li><Link to="/help" className="hover:text-gold-300">Help Centre</Link></li>
             <li><Link to="/orders" className="hover:text-gold-300">My Orders</Link></li>
             <li><Link to="/account/wishlist" className="hover:text-gold-300">My Wishlist</Link></li>
             <li><Link to="/policies/shipping" className="hover:text-gold-300">Shipping Policy</Link></li>
             <li><Link to="/policies/returns" className="hover:text-gold-300">Returns &amp; Warranty</Link></li>
             <li><Link to="/policies/privacy" className="hover:text-gold-300">Privacy Policy</Link></li>
             <li><Link to="/policies/terms" className="hover:text-gold-300">Terms of Use</Link></li>
+            <li><Link to="/pages/faq" className="hover:text-gold-300">FAQ</Link></li>
           </ul>
         </div>
         <div className="lg:col-span-4">
           <h3 className="text-sm font-semibold text-white">Contact us</h3>
-          <p className="mt-1 text-xs text-navy-400">Sample contact details for the demo</p>
+          {settings.get('support.hours') && <p className="mt-1 text-xs text-navy-400">{settings.get('support.hours')}</p>}
           <ul className="mt-4 space-y-3 text-sm">
-            <li className="flex items-start gap-3">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold-300" aria-hidden /> VIENTo Packaging Solutions, Industrial Area Phase II, India
-            </li>
-            <li className="flex items-center gap-3">
-              <Phone className="h-4 w-4 shrink-0 text-gold-300" aria-hidden /> +91 90000 00000 (demo)
-            </li>
-            <li className="flex items-center gap-3">
-              <Mail className="h-4 w-4 shrink-0 text-gold-300" aria-hidden /> support@vientodemo.com
-            </li>
+            {address && (
+              <li className="flex items-start gap-3">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold-300" aria-hidden /> {address}
+              </li>
+            )}
+            {phone && (
+              <li className="flex items-center gap-3">
+                <Phone className="h-4 w-4 shrink-0 text-gold-300" aria-hidden />
+                {phoneHref ? (
+                  <a href={phoneHref} className="hover:text-white">
+                    {phone}
+                  </a>
+                ) : (
+                  phone
+                )}
+              </li>
+            )}
+            {email && (
+              <li className="flex items-center gap-3">
+                <Mail className="h-4 w-4 shrink-0 text-gold-300" aria-hidden />
+                <a href={`mailto:${email}`} className="hover:text-white">
+                  {email}
+                </a>
+              </li>
+            )}
           </ul>
+          {social.length > 0 && (
+            <ul className="mt-5 flex flex-wrap gap-2 text-xs font-semibold" aria-label="VIENTo on social media">
+              {social.map((s) => (
+                <li key={s.key}>
+                  <a href={s.url} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-full border border-white/15 px-3 py-1.5 hover:border-gold-300 hover:text-gold-300">
+                    {s.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
       <div className="border-t border-white/10">
         <div className="container-page flex flex-col gap-3 py-6 text-xs text-navy-400 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} VIENTo. Client demonstration website. No real transactions are processed.</p>
+          <p>
+            © {new Date().getFullYear()} {settings.get('company.legalName') || 'VIENTo'}.{settings.get('store.footerNote') && ` ${settings.get('store.footerNote')}`}
+          </p>
           <Link to="/admin" className="hover:text-gold-300">
             Admin demo →
           </Link>

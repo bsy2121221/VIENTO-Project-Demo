@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { AlertTriangle, BadgeCheck, Boxes, ClipboardList, LogOut, Package, PackagePlus, PackageX, Plus, Receipt, Store, Wallet } from 'lucide-react'
+import { AlertTriangle, BadgeCheck, Boxes, ClipboardList, LogOut, Package, PackagePlus, PackageX, Plus, Receipt, RotateCcw, Store, Wallet } from 'lucide-react'
 import SellerNav, { ProductStatusBadge } from '@/components/seller/SellerNav'
 import { sellerCatalogService } from '@/services/catalogService'
 import { PRODUCT_STATUSES, type ProductStatus, type StockSummary } from '@/types/catalog'
@@ -26,8 +26,9 @@ interface SellerDashboard {
    sellers in (checked in the database), so anyone else goes to onboarding.
    ====================================================================== */
 
-const COMING = [
-  { icon: Receipt, title: 'Orders', text: 'Accept, pack and ship your orders.', phase: 'Phase 5' },
+const SECTIONS: { icon: typeof Receipt; title: string; text: string; to?: string; cta?: string; phase?: string }[] = [
+  { icon: Receipt, title: 'Orders', text: 'Accept, pack and ship your orders.', to: '/seller/orders', cta: 'View orders' },
+  { icon: RotateCcw, title: 'Returns', text: 'Approve, receive and close return requests.', to: '/seller/returns', cta: 'View returns' },
   { icon: Wallet, title: 'Payouts', text: 'Settlements and your ledger.', phase: 'Phase 7' },
 ]
 
@@ -97,15 +98,21 @@ export default function SellerDashboardPage() {
 
       <CatalogueOverview counts={counts} stock={stock} />
 
-      <div className="mt-6 grid gap-5 sm:grid-cols-2">
-        {COMING.map(({ icon: Icon, title, text, phase }) => (
+      <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {SECTIONS.map(({ icon: Icon, title, text, to, cta, phase }) => (
           <div key={title} className="card p-6">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-navy-50 text-navy-900">
               <Icon className="h-5 w-5" aria-hidden />
             </span>
             <h2 className="mt-4 text-lg font-bold">{title}</h2>
             <p className="mt-1 text-sm text-slate-600">{text}</p>
-            <p className="mt-3 inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Coming in {phase}</p>
+            {to ? (
+              <Link to={to} className="btn btn-outline mt-4 px-3 py-2 text-sm">
+                {cta}
+              </Link>
+            ) : (
+              <p className="mt-3 inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">Coming in {phase}</p>
+            )}
           </div>
         ))}
       </div>
