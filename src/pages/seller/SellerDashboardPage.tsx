@@ -11,6 +11,7 @@ import { isApiError } from '@/lib/apiError'
 import { formatDate } from '@/lib/format'
 import { authService } from '@/services/authService'
 import type { SellerStatus } from '@/services/sellerOnboardingService'
+import SalesOverview from './SellerSalesOverview'
 
 interface SellerDashboard {
   sellerCode: string
@@ -29,7 +30,7 @@ interface SellerDashboard {
 const SECTIONS: { icon: typeof Receipt; title: string; text: string; to?: string; cta?: string; phase?: string }[] = [
   { icon: Receipt, title: 'Orders', text: 'Accept, pack and ship your orders.', to: '/seller/orders', cta: 'View orders' },
   { icon: RotateCcw, title: 'Returns', text: 'Approve, receive and close return requests.', to: '/seller/returns', cta: 'View returns' },
-  { icon: Wallet, title: 'Payouts', text: 'Settlements and your ledger.', phase: 'Phase 7' },
+  { icon: Wallet, title: 'Payments', text: 'Payouts, your ledger and statements.', to: '/seller/payments', cta: 'View payments' },
 ]
 
 export default function SellerDashboardPage() {
@@ -95,6 +96,8 @@ export default function SellerDashboardPage() {
           </button>
         </div>
       </div>
+
+      <SalesOverview />
 
       <CatalogueOverview counts={counts} stock={stock} />
 

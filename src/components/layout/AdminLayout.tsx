@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
+  BarChart3,
   BellRing,
+  History,
+  IndianRupee,
+  Wallet,
   Boxes,
   ExternalLink,
   FileText,
@@ -61,7 +65,7 @@ export default function AdminLayout() {
   }, [location.pathname])
 
   const perms = session?.permissions ?? []
-  const ALL_NAV: Array<{ to: string; label: string; icon: typeof Tag; end?: boolean; badge?: number; perm?: string }> = [
+  const ALL_NAV: Array<{ to: string; label: string; icon: typeof Tag; end?: boolean; badge?: number; perm?: string; role?: string }> = [
     { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/admin/products', label: 'Products', icon: Package, badge: badges.products || undefined },
     { to: '/admin/categories', label: 'Categories', icon: LayoutGrid },
@@ -72,6 +76,9 @@ export default function AdminLayout() {
     { to: '/admin/returns', label: 'Returns', icon: RotateCcw },
     { to: '/admin/refunds', label: 'Refunds', icon: Undo2 },
     { to: '/admin/coupons', label: 'Coupons', icon: Tag },
+    { to: '/admin/finance', label: 'Finance', icon: IndianRupee, perm: 'finance.view' },
+    { to: '/admin/settlements', label: 'Settlements', icon: Wallet, perm: 'finance.view' },
+    { to: '/admin/reports', label: 'Reports', icon: BarChart3, perm: 'reports.view' },
     { to: '/admin/reviews', label: 'Reviews', icon: Star, perm: 'reviews.manage' },
     { to: '/admin/questions', label: 'Questions', icon: MessageCircleQuestion, perm: 'reviews.manage' },
     { to: '/admin/tickets', label: 'Support tickets', icon: LifeBuoy, perm: 'support.manage' },
@@ -80,9 +87,10 @@ export default function AdminLayout() {
     { to: '/admin/pages', label: 'Pages', icon: FileText, perm: 'content.manage' },
     { to: '/admin/notifications', label: 'Notifications', icon: BellRing, perm: 'content.manage' },
     { to: '/admin/settings', label: 'Settings', icon: Settings, perm: 'settings.manage' },
+    { to: '/admin/audit', label: 'Audit log', icon: History, role: 'SuperAdmin' },
   ]
-  // Phase 6 screens are shown only with their permission (sign in again after the Phase 6 deploy to get new permissions).
-  const NAV = ALL_NAV.filter((n) => !n.perm || perms.includes(n.perm))
+  // Phase 6/7 screens are shown only with their permission (sign in again after each deploy to get new permissions).
+  const NAV = ALL_NAV.filter((n) => (!n.perm || perms.includes(n.perm)) && (!n.role || !!session?.roles.includes(n.role)))
 
   const sidebar = (
     <div className="flex h-full flex-col">

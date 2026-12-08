@@ -39,6 +39,7 @@ import NotificationsAdminPage from '@/pages/admin/NotificationsAdminPage'
 import { SellPage, SellerShopPage } from '@/pages/store/SellerPages'
 import SellerOnboardingPage, { RequireSeller } from '@/pages/seller/SellerOnboardingPage'
 import SellerDashboardPage from '@/pages/seller/SellerDashboardPage'
+import { SellerPaymentsPage, SellerSettlementPage } from '@/pages/seller/SellerPaymentsPages'
 import SellerProductsPage from '@/pages/seller/SellerProductsPage'
 import SellerProductFormPage from '@/pages/seller/SellerProductFormPage'
 import SellerInventoryPage from '@/pages/seller/SellerInventoryPage'
@@ -50,6 +51,8 @@ import { OrderDetailAdminPage, OrdersAdminPage } from '@/pages/admin/OrdersAdmin
 import SellersAdminPage from '@/pages/admin/SellersAdminPage'
 import CategoriesAdminPage from '@/pages/admin/CategoriesAdminPage'
 import AttributesAdminPage from '@/pages/admin/AttributesAdminPage'
+import { FinanceAdminPage, SettlementDetailAdminPage, SettlementsAdminPage } from '@/pages/admin/FinanceAdminPages'
+import { AuditLogPage, ReportsAdminPage } from '@/pages/admin/ReportsAdminPages'
 
 export default function App() {
   return (
@@ -248,6 +251,8 @@ export default function App() {
                     <Route path="account/tickets" element={<RequireCustomer><MyTicketsPage /></RequireCustomer>} />
                     <Route path="account/tickets/new" element={<RequireCustomer><NewTicketPage /></RequireCustomer>} />
                     <Route path="account/tickets/:ticketNumber" element={<RequireCustomer><TicketDetailPage /></RequireCustomer>} />
+                    <Route path="seller/payments" element={<RequireSeller><SellerPaymentsPage /></RequireSeller>} />
+                    <Route path="seller/payments/:settlementNumber" element={<RequireSeller><SellerSettlementPage /></RequireSeller>} />
                     <Route path="seller/notifications" element={<RequireSeller><NotificationsPage /></RequireSeller>} />
                     <Route path="seller/reviews" element={<RequireSeller><SellerReviewsPage /></RequireSeller>} />
                     <Route path="seller/questions" element={<RequireSeller><SellerQuestionsPage /></RequireSeller>} />
@@ -281,6 +286,11 @@ export default function App() {
                     <Route path="returns" element={<ReturnsAdminPage />} />
                     <Route path="returns/:returnNumber" element={<ReturnDetailAdminPage />} />
                     <Route path="refunds" element={<RefundsAdminPage />} />
+                    <Route path="finance" element={<FinanceAdminPage />} />
+                    <Route path="settlements" element={<SettlementsAdminPage />} />
+                    <Route path="settlements/:id" element={<SettlementDetailAdminPage />} />
+                    <Route path="reports" element={<ReportsAdminPage />} />
+                    <Route path="audit" element={<AuditLogPage />} />
                     <Route path="reviews" element={<ReviewsAdminPage />} />
                     <Route path="questions" element={<QuestionsAdminPage />} />
                     <Route path="tickets" element={<TicketsAdminPage />} />

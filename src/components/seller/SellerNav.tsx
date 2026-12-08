@@ -1,5 +1,5 @@
 import { Link, NavLink } from 'react-router-dom'
-import { Bell, Boxes, LayoutDashboard, LifeBuoy, MessageCircleQuestion, Package, ReceiptText, RotateCcw, ShieldAlert, Star, Tag } from 'lucide-react'
+import { Bell, Boxes, IndianRupee, LayoutDashboard, LifeBuoy, MessageCircleQuestion, Package, ReceiptText, RotateCcw, ShieldAlert, Star, Tag } from 'lucide-react'
 import { cn } from '@/lib/format'
 import { isApiError } from '@/lib/apiError'
 import { PRODUCT_STATUS_LABELS, type ProductStatus } from '@/types/catalog'
@@ -12,6 +12,7 @@ export default function SellerNav() {
     { to: '/seller/inventory', label: 'Inventory', icon: Boxes, end: true },
     { to: '/seller/orders', label: 'Orders', icon: ReceiptText, end: false },
     { to: '/seller/returns', label: 'Returns', icon: RotateCcw, end: false },
+    { to: '/seller/payments', label: 'Payments', icon: IndianRupee, end: false },
     { to: '/seller/coupons', label: 'Coupons', icon: Tag, end: true },
     { to: '/seller/reviews', label: 'Reviews', icon: Star, end: true },
     { to: '/seller/questions', label: 'Questions', icon: MessageCircleQuestion, end: true },
