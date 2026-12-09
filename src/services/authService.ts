@@ -10,6 +10,8 @@ export interface OtpChallenge {
   resendAfterSeconds: number
   /** e.g. "+91 98XXXXXX10" */
   maskedMobile: string
+  /** Where the code was sent: "sms" or "whatsapp" (admin setting otp.whatsappEnabled). */
+  channel?: "sms" | "whatsapp"
   /** Development only: the OTP itself, so the flow can be tested without SMS. */
   devOtp?: string
 }

@@ -135,7 +135,7 @@ export default function AdminLoginPage() {
                 <ShieldCheck className="h-7 w-7 text-navy-700" aria-hidden /> Verify it is you
               </h1>
               <p className="mt-2 text-sm text-slate-500">
-                Step 2 of 2: enter the code sent to <span className="font-semibold text-navy-900">{challenge.maskedMobile}</span>.
+                Step 2 of 2: enter the code sent to <span className="font-semibold text-navy-900">{challenge.maskedMobile}</span>{challenge.channel === 'whatsapp' ? ' on WhatsApp' : ''}.
               </p>
 
               <form

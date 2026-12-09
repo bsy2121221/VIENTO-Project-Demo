@@ -1180,6 +1180,7 @@ const GROUP_TITLES: Record<string, string> = {
   support: 'Customer support',
   company: 'Company',
   whatsapp: 'WhatsApp',
+  login: 'Login OTP',
   social: 'Social media',
   operations: 'Operations (private)',
 }

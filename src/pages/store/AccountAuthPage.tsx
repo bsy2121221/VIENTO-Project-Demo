@@ -177,7 +177,7 @@ export default function AccountAuthPage() {
               </button>
               <h1 className="mt-5 text-2xl font-extrabold sm:text-3xl">Enter the OTP</h1>
               <p className="mt-2 text-sm text-slate-500">
-                We sent a 6-digit code to <span className="font-semibold text-navy-900">{challenge.maskedMobile}</span>.
+                We sent a 6-digit code to <span className="font-semibold text-navy-900">{challenge.maskedMobile}</span>{challenge.channel === 'whatsapp' ? ' on WhatsApp' : ''}.
               </p>
 
               <form
