@@ -302,15 +302,6 @@ export function ConfirmDialog({
 }
 
 /* ---------- Layout bits ---------- */
-export function DemoNotice({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={cn('flex items-start gap-2.5 rounded-xl border border-gold-200 bg-gold-50 px-4 py-3 text-sm text-gold-700', className)} role="note">
-      <span className="demo-badge mt-0.5 shrink-0">Demo</span>
-      <div>{children}</div>
-    </div>
-  )
-}
-
 export function Breadcrumbs({ items }: { items: Array<{ label: string; to?: string }> }) {
   return (
     <nav aria-label="Breadcrumb" className="text-sm text-slate-500">

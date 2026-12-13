@@ -435,7 +435,7 @@ const SECTION_TYPES: Array<{ value: HomeSectionType; label: string; help: string
   { value: 'feature_banner', label: 'Feature banner', help: 'One wide banner with spec and chip entries. Subtitle = heading above the chips.', items: ['spec', 'chip'], banners: true },
   { value: 'product_feed', label: 'Endless product feed', help: 'All products, loading more while scrolling. Rule: sort, pageSize.', rule: true },
   { value: 'seller_cta', label: 'Sell on VIENTo', help: 'Call-to-action for sellers with perk entries. {sellerCount} adds "N sellers are already selling."', items: ['perk'] },
-  { value: 'testimonials', label: 'Testimonials', help: 'Title = name, subtitle = who they are, text = the quote. Rule {"demo":true} marks them as samples.', items: ['testimonial'], rule: true },
+  { value: 'testimonials', label: 'Testimonials', help: 'Title = name, subtitle = who they are, text = the quote.', items: ['testimonial'], rule: true },
   { value: 'promise', label: 'Promise cards', help: 'Icon cards with a title and text.', items: ['perk'] },
   { value: 'support', label: 'Customer support', help: 'Contact cards. Text may use {{support.email}}, {{support.phone}} or {{support.hours}} from the settings.', items: ['contact'] },
   { value: 'trust_bar', label: 'Trust icons', help: 'Small icons with a title, text and colour.', items: ['trust'] },
@@ -755,7 +755,7 @@ function SectionFormModal({ section, onClose, onSaved }: { section?: HomeSection
           </Field>
         )}
         {info.rule && (
-          <Field label="Product rule (JSON)" htmlFor="hs-rule" hint='Keys: featured, sort (newest, discount, price_asc, price_desc, rating), category (slug), inStock, limit, pageSize, showMaxDiscount, demo.'>
+          <Field label="Product rule (JSON)" htmlFor="hs-rule" hint='Keys: featured, sort (newest, discount, price_asc, price_desc, rating), category (slug), inStock, limit, pageSize, showMaxDiscount.'>
             <textarea id="hs-rule" className="input font-mono text-xs" rows={3} value={ruleText} onChange={(e) => setRuleText(e.target.value)} placeholder='{ "sort": "newest", "limit": 6 }' />
           </Field>
         )}
@@ -1180,7 +1180,7 @@ const GROUP_TITLES: Record<string, string> = {
   support: 'Customer support',
   company: 'Company',
   whatsapp: 'WhatsApp',
-  login: 'Login OTP',
+  login: 'Login & sign-in options',
   social: 'Social media',
   operations: 'Operations (private)',
 }
@@ -1231,7 +1231,7 @@ export function SettingsAdminPage() {
     <>
       <AdminPageHeader
         title="Settings"
-        description="Contact details, announcement bar, WhatsApp and social links shown on the storefront. Private settings are only visible here."
+        description="Contact details, announcement bar, sign-in options (Google, Facebook, password), WhatsApp and social links. Private settings are only visible here."
         actions={
           <button className="btn btn-primary" onClick={() => void save()} disabled={busy || changed.length === 0}>
             {busy ? <Spinner className="h-4 w-4" /> : <Settings2 className="h-4 w-4" aria-hidden />} Save {changed.length > 0 && `(${changed.length})`}

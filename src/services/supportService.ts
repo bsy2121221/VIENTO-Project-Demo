@@ -80,3 +80,31 @@ export async function openTicketAttachment(url: string, fileName: string) {
   }
   setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000)
 }
+
+/** The "Contact us" form (POST /contact). Emailed to the admin inbox and shown in the admins' bell. */
+export const contactService = {
+  send: (body: { name: string; email: string; phone?: string; subject?: string; message: string; website?: string }) =>
+    apiClient.post<{ message: string }>('/contact', body),
+}
+
+export type ContactMessageStatus = 'new' | 'handled'
+
+export interface ContactMessage {
+  id: number
+  name: string
+  email: string
+  phone?: string
+  subject: string
+  message: string
+  userId?: number
+  status: ContactMessageStatus
+  createdAt: string
+  handledAt?: string
+}
+
+/** Admin: Contact us messages (support.manage). */
+export const adminContactService = {
+  list: (params: { status?: ContactMessageStatus; search?: string; pageNumber?: number; pageSize?: number } = {}) =>
+    apiClient.get<{ page: PagedResult<ContactMessage>; newCount: number }>('/admin/contact-messages', { query: { ...params } }),
+  setStatus: (id: number, status: ContactMessageStatus) => apiClient.put<void>(`/admin/contact-messages/${id}/status`, { status }),
+}

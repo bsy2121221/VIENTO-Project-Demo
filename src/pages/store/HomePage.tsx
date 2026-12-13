@@ -356,7 +356,6 @@ function SellerCta({ section, sellerCount }: { section: HomeSection; sellerCount
 /* ---------- Testimonials ---------- */
 function Testimonials({ section }: { section: HomeSection }) {
   const items = section.items.filter((i) => i.itemType === 'testimonial')
-  const demo = section.sourceRule?.demo === true
   const headingId = `testimonials-${section.id}`
   if (items.length === 0) return null
   return (
@@ -368,7 +367,7 @@ function Testimonials({ section }: { section: HomeSection }) {
         </h2>
         {section.subtitle && (
           <p className="mt-3 text-sm text-slate-500">
-            {demo && <span className="demo-badge mr-1.5">Demo content</span>} {section.subtitle}
+            {section.subtitle}
           </p>
         )}
       </div>
@@ -390,7 +389,6 @@ function Testimonials({ section }: { section: HomeSection }) {
                 <span className="block text-sm font-bold text-navy-900">{t.title}</span>
                 <span className="block text-xs text-slate-500">
                   {t.subtitle}
-                  {demo && ' · Sample review'}
                 </span>
               </span>
             </figcaption>

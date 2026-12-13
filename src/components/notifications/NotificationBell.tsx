@@ -24,13 +24,15 @@ export function timeAgo(iso: string) {
 
 /**
  * The bell in the header: unread badge, a dropdown with the latest notifications, and a link to the full page.
- * Renders nothing for signed-out visitors and for admins (who have no notification page). `allLink` defaults to the
+ * Renders nothing for signed-out visitors. Admins see new tickets and Contact us messages here. `allLink` defaults to the
  * customer or seller notifications page.
  */
 export default function NotificationBell({ allLink, light = false }: { allLink?: string; light?: boolean }) {
   const { user: sessionUser } = useSession()
-  const user = sessionUser && hasRole(sessionUser, 'Customer', 'Seller') ? sessionUser : null
-  const fullPage = allLink ?? (user && hasRole(user, 'Seller') ? '/seller/notifications' : '/account/notifications')
+  const user = sessionUser && hasRole(sessionUser, 'Customer', 'Seller', 'Admin', 'SuperAdmin') ? sessionUser : null
+  const fullPage =
+    allLink ??
+    (user && hasRole(user, 'Admin', 'SuperAdmin') ? '/admin/inbox' : user && hasRole(user, 'Seller') ? '/seller/notifications' : '/account/notifications')
   const navigate = useNavigate()
   const [unread, setUnread] = useState(0)
   const [open, setOpen] = useState(false)

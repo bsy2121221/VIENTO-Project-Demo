@@ -108,6 +108,11 @@ export default function AdminLoginPage() {
                     </button>
                   </div>
                 </Field>
+                <div className="-mt-2 text-right">
+                  <Link to="/forgot-password" state={{ email: email.trim() || undefined }} className="text-sm font-semibold text-navy-700 hover:underline">
+                    Forgot password?
+                  </Link>
+                </div>
                 {error && (
                   <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
                     {error}

@@ -30,7 +30,6 @@ export interface SourceRule {
   limit?: number
   pageSize?: number
   showMaxDiscount?: boolean
-  demo?: boolean
 }
 
 export interface Banner {

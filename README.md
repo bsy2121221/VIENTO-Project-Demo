@@ -1,19 +1,20 @@
-# VIENTo E-commerce — Client Demo
+# VIENTo Marketplace — Web (storefront, seller centre, admin)
 
-Interactive frontend demo of the VIENTo **multi-vendor marketplace**: many colour-coded categories, many sellers,
-and VIENTo's own range (sealing machines, décor, kitchen) sold through the built-in *VIENTo Official Store*.
-React 19 + TypeScript + Vite + Tailwind CSS 4 + React Router 7 + Lucide. No backend: data lives in `localStorage`.
+The VIENTo **multi-vendor marketplace** frontend: storefront, seller centre and admin panel, running on the VIENTO API
+(`Viento.API`). React 19 + TypeScript + Vite + Tailwind CSS 4 + React Router 7 + Lucide.
 
 ## Run
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173 (calls the API through the Vite proxy at /api/v1)
 npm run build      # type-check + production build to dist/
 ```
 
-Demo admin: `/admin` · **admin@vientodemo.com** / **Demo@123** (demo only, not real authentication).
-Use **Reset Demo Data** in the admin sidebar before each client presentation.
+Production: set `VITE_API_BASE_URL` (e.g. `https://viento.runasp.net/api/v1`) in Vercel.
+
+Sign-in: customers use mobile + OTP, and (when switched on in Admin > Settings > Login & sign-in options) email /
+mobile + password, Google or Facebook. Admins sign in at `/admin/login` with email + password + OTP.
 
 ## Marketplace model
 

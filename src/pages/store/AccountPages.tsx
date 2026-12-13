@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { Briefcase, Home, MapPin, MapPinned, Pencil, Plus, Star, Trash2, UserRound } from 'lucide-react'
+import { Briefcase, Home, KeyRound, MapPin, MapPinned, Pencil, Plus, Star, Trash2, UserRound } from 'lucide-react'
 import { ConfirmDialog, EmptyState, ErrorState, Field, Modal, PageLoader, Spinner } from '@/components/ui'
 import { useToast } from '@/context/ToastContext'
 import { isApiError } from '@/lib/apiError'
 import { cn } from '@/lib/format'
+import { useSession } from '@/lib/tokenStore'
+import { authService } from '@/services/authService'
+import { PasswordInput, passwordProblem } from '@/pages/store/AccountAuthPage'
 import {
   profileService,
   type Address,
@@ -121,14 +124,14 @@ export function ProfilePage() {
   })
 
   return (
-    <AccountShell title="My Profile" description="Your personal details. Your mobile number is your login and cannot be changed here.">
+    <AccountShell title="My Profile" description="Your personal details and how you sign in.">
       <form onSubmit={save} noValidate className="card max-w-2xl space-y-5 p-6 sm:p-8">
         <div className="flex items-center gap-4">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-navy-900 text-gold-300">
             <UserRound className="h-7 w-7" aria-hidden />
           </span>
           <div>
-            <p className="font-bold text-navy-900">+91 {profile.mobile}</p>
+            <p className="font-bold text-navy-900">{profile.mobile ? `+91 ${profile.mobile}` : profile.email || "VIENTo customer"}</p>
             <p className="text-sm text-slate-500">Member since {new Date(profile.memberSince).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</p>
           </div>
         </div>
@@ -175,6 +178,7 @@ export function ProfilePage() {
           </button>
         </div>
       </form>
+      <PasswordCard />
     </AccountShell>
   )
 }
@@ -484,5 +488,74 @@ export function AddressFormModal({ address, onClose, onSaved }: { address: Addre
         <button type="submit" className="hidden" aria-hidden tabIndex={-1} />
       </form>
     </Modal>
+  )
+}
+
+/** Set a first password (OTP / Google / Facebook accounts) or change it. Sign-in with it works by email or mobile. */
+function PasswordCard() {
+  const toast = useToast()
+  const { user } = useSession()
+  const hasPassword = !!user?.hasPassword
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [show, setShow] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    if (hasPassword && !current) return setError('Enter your current password.')
+    const weak = passwordProblem(next)
+    if (weak) return setError(weak)
+    setBusy(true)
+    try {
+      const r = await authService.changePassword(next, hasPassword ? current : undefined)
+      toast.success(hasPassword ? 'Password changed' : 'Password set', r.message)
+      setCurrent('')
+      setNext('')
+    } catch (err) {
+      setError(isApiError(err) ? err.message : 'Could not save the password.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="card mt-6 max-w-2xl space-y-5 p-6 sm:p-8">
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy-50 text-navy-900">
+          <KeyRound className="h-5 w-5" aria-hidden />
+        </span>
+        <div>
+          <h2 className="text-lg font-bold text-navy-900">{hasPassword ? 'Change password' : 'Set a password'}</h2>
+          <p className="text-sm text-slate-500">
+            {hasPassword
+              ? 'Use it to sign in with your email or mobile number.'
+              : 'Optional. With a password you can also sign in with your email or mobile number without waiting for an OTP.'}
+          </p>
+        </div>
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2">
+        {hasPassword && (
+          <Field label="Current password" htmlFor="pw-current">
+            <PasswordInput id="pw-current" value={current} onChange={setCurrent} show={show} onToggle={() => setShow((s) => !s)} autoComplete="current-password" />
+          </Field>
+        )}
+        <Field label="New password" htmlFor="pw-new" hint="At least 8 characters with a letter and a number.">
+          <PasswordInput id="pw-new" value={next} onChange={setNext} show={show} onToggle={() => setShow((s) => !s)} autoComplete="new-password" />
+        </Field>
+      </div>
+      {error && (
+        <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="flex justify-end">
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          {busy && <Spinner className="h-4 w-4" />} {hasPassword ? 'Change password' : 'Set password'}
+        </button>
+      </div>
+    </form>
   )
 }

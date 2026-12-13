@@ -86,16 +86,22 @@ export default function NotificationsPage() {
   }
 
   const isSeller = hasRole(user, 'Seller')
+  const isAdmin = hasRole(user, 'Admin', 'SuperAdmin')
 
   return (
-    <div className="container-page py-10 sm:py-12">
+    <div className={isAdmin ? '' : 'container-page py-10 sm:py-12'}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-extrabold">Notifications</h1>
           <p className="mt-1 text-slate-600">
-            {isSeller ? 'Orders, returns, reviews and account updates for your store.' : 'Updates about your orders, returns, reviews and support tickets.'}
+            {isAdmin
+              ? 'New support tickets and Contact us messages. Each one is also emailed to the admin inbox.'
+              : isSeller
+                ? 'Orders, returns, reviews and account updates for your store.'
+                : 'Updates about your orders, returns, reviews and support tickets.'}
           </p>
         </div>
+        {!isAdmin && (
         <div className="flex gap-2" role="tablist">
           <button type="button" role="tab" aria-selected={tab === 'inbox'} onClick={() => setTab('inbox')} className={cn('btn btn-sm rounded-full', tab === 'inbox' ? 'btn-primary' : 'btn-outline')}>
             <Bell className="h-4 w-4" aria-hidden /> Inbox
@@ -104,6 +110,7 @@ export default function NotificationsPage() {
             <Settings2 className="h-4 w-4" aria-hidden /> Preferences
           </button>
         </div>
+        )}
       </div>
 
       {tab === 'settings' ? (

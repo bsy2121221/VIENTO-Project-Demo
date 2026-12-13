@@ -12,7 +12,7 @@ import { useSyncExternalStore } from 'react'
 /** The signed-in user as returned by the API (SessionUser). */
 export interface SessionUser {
   id: number
-  /** 10-digit mobile number. */
+  /** 10-digit mobile number; empty for Google / Facebook / email accounts that have not added one. */
   mobile: string
   firstName?: string
   lastName?: string
@@ -21,6 +21,10 @@ export interface SessionUser {
   roles: string[]
   permissions: string[]
   isProfileComplete: boolean
+  /** The account has a password (Account > Password shows "Change" instead of "Set"). */
+  hasPassword?: boolean
+  /** The account has a verified mobile number. */
+  hasMobile?: boolean
   isNewUser: boolean
   /** Set when the user has a seller account (any status). */
   sellerCode?: string

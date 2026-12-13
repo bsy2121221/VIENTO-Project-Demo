@@ -15,6 +15,7 @@ import {
   LayoutGrid,
   LifeBuoy,
   LogOut,
+  Mail,
   Menu,
   MessageCircleQuestion,
   Package,
@@ -28,6 +29,7 @@ import {
   Undo2,
   X,
 } from 'lucide-react'
+import NotificationBell from '@/components/notifications/NotificationBell'
 import { Logo, PageLoader } from '@/components/ui'
 import { useAdminAuth } from '@/context/AdminAuthContext'
 import { adminCatalogService } from '@/services/catalogService'
@@ -82,6 +84,7 @@ export default function AdminLayout() {
     { to: '/admin/reviews', label: 'Reviews', icon: Star, perm: 'reviews.manage' },
     { to: '/admin/questions', label: 'Questions', icon: MessageCircleQuestion, perm: 'reviews.manage' },
     { to: '/admin/tickets', label: 'Support tickets', icon: LifeBuoy, perm: 'support.manage' },
+    { to: '/admin/contact-messages', label: 'Contact messages', icon: Mail, perm: 'support.manage' },
     { to: '/admin/home', label: 'Home page', icon: Home, perm: 'content.manage' },
     { to: '/admin/banners', label: 'Banners', icon: Image, perm: 'content.manage' },
     { to: '/admin/pages', label: 'Pages', icon: FileText, perm: 'content.manage' },
@@ -140,10 +143,8 @@ export default function AdminLayout() {
           <button className="rounded-lg p-2 text-navy-900 hover:bg-slate-100 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open admin menu">
             <Menu className="h-5 w-5" />
           </button>
-          <p className="hidden text-sm text-slate-500 sm:block">
-            <span className="demo-badge mr-2">Test</span>Live data. Online payments use the simulated gateway until Razorpay keys are set.
-          </p>
           <div className="ml-auto flex items-center gap-3">
+            <NotificationBell allLink="/admin/inbox" />
             <div className="hidden text-right sm:block">
               <p className="text-sm font-semibold text-navy-900">{session?.name}</p>
               <p className="text-xs text-slate-500">{session?.email}</p>

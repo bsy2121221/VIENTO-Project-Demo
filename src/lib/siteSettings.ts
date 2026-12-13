@@ -15,16 +15,21 @@ const DEFAULTS: Record<string, string> = {
     'Now open for sellers: list your products on VIENTo',
     'Shop 10+ categories from trusted sellers',
   ].join('\n'),
-  'store.demoNotice': 'Test environment: payments are simulated',
   'store.footerAbout': 'A growing marketplace for home, kitchen, fashion, tools and more, from VIENTo and trusted sellers across India.',
-  'store.footerNote': 'Client demonstration website. No real transactions are processed.',
-  'support.email': 'support@vientodemo.com',
-  'support.phone': '+91 90000 00000 (demo)',
+  'store.footerNote': '',
+  'support.email': 'admin@vientobazar.com',
+  'support.phone': '',
   'support.hours': 'Mon–Sat, 10 AM – 7 PM IST',
   'company.address': 'VIENTo Packaging Solutions, Industrial Area Phase II, India',
   'company.legalName': 'VIENTo',
   'whatsapp.chatEnabled': 'false',
   'whatsapp.number': '',
+  // Sign-in options (Admin > Settings > Login & sign-in options)
+  'auth.passwordEnabled': 'true',
+  'auth.googleEnabled': 'false',
+  'auth.googleClientId': '',
+  'auth.facebookEnabled': 'false',
+  'auth.facebookAppId': '',
 }
 
 let values: Record<string, string> = DEFAULTS
@@ -100,7 +105,7 @@ export function useSiteSettings(): SiteSettings {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
 
-/** tel: link for a display number such as "+91 90000 00000 (demo)"; null when it has no digits. */
+/** tel: link for a display number such as "+91 90000 00000"; null when it has no digits. */
 export const telHref = (phone: string) => {
   const digits = phone.replace(/\(.*?\)/g, '').replace(/[^\d+]/g, '')
   return digits.length >= 6 ? `tel:${digits}` : null

@@ -14,24 +14,17 @@ import { useSession } from '@/lib/tokenStore'
 import { authService } from '@/services/authService'
 import { telHref, useSiteSettings } from '@/lib/siteSettings'
 
-/** Scrolling announcement bar. Messages and the test-environment notice come from the platform settings (admin). */
+/** Scrolling announcement bar. The messages come from the platform settings (admin). */
 function AnnouncementBar() {
   const settings = useSiteSettings()
   const announcements = settings.lines('store.announcements')
-  const demoNotice = settings.get('store.demoNotice').trim()
-  if (announcements.length === 0 && !demoNotice) return null
+  if (announcements.length === 0) return null
   return (
     <div className="bg-rainbow flex h-9 items-center overflow-hidden text-[13px] font-medium text-white">
-      <p className="sr-only">{[demoNotice, ...announcements].filter(Boolean).join('. ')}.</p>
+      <p className="sr-only">{announcements.join('. ')}.</p>
       <div className="animate-marquee flex w-max shrink-0 hover:[animation-play-state:paused]" aria-hidden>
         {[0, 1].map((copy) => (
           <div key={copy} className="flex shrink-0 items-center">
-            {demoNotice && (
-              <span className="flex items-center px-6">
-                <span className="demo-badge mr-2 border-white/40 bg-white/15 text-white">Client demo</span>
-                {demoNotice}
-              </span>
-            )}
             {announcements.map((a, i) => (
               <span key={`${i}-${a}`} className="flex items-center gap-6 px-6 whitespace-nowrap">
                 <span className="text-white/70">✦</span> {a}
@@ -327,7 +320,6 @@ function Header() {
           <Link to="/sell" className="hidden items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-fuchsia-700 transition hover:bg-fuchsia-50 xl:inline-flex">
             <Store className="h-4 w-4" aria-hidden /> Become a Seller
           </Link>
-          <NotificationBell />
           <AccountMenu />
           <Link to="/cart" className="relative rounded-full p-2.5 text-navy-900 transition hover:bg-navy-50" aria-label={`Cart, ${count} item${count === 1 ? '' : 's'}`}>
             <ShoppingBag className="h-5 w-5" />
@@ -337,6 +329,7 @@ function Header() {
               </span>
             )}
           </Link>
+          <NotificationBell />
           <button className="rounded-full p-2.5 text-navy-900 hover:bg-navy-50 lg:hidden" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="mobile-nav" aria-label={open ? 'Close menu' : 'Open menu'}>
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -507,9 +500,6 @@ function Footer() {
           <p>
             © {new Date().getFullYear()} {settings.get('company.legalName') || 'VIENTo'}.{settings.get('store.footerNote') && ` ${settings.get('store.footerNote')}`}
           </p>
-          <Link to="/admin" className="hover:text-gold-300">
-            Admin demo →
-          </Link>
         </div>
       </div>
     </footer>

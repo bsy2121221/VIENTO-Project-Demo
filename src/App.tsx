@@ -26,6 +26,8 @@ import { NotFoundPage } from '@/pages/store/MiscPages'
 import AccountAuthPage from '@/pages/store/AccountAuthPage'
 import { AddressesPage, ProfilePage } from '@/pages/store/AccountPages'
 import { ContactPage } from '@/pages/store/InfoPages'
+import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from '@/pages/store/PasswordPages'
+import ContactMessagesAdminPage from '@/pages/admin/ContactMessagesAdminPage'
 import { AboutPage, CmsPageRoute, PolicyPage } from '@/pages/store/CmsPages'
 import NotificationsPage from '@/pages/store/NotificationsPage'
 import MyReviewsPage from '@/pages/store/MyReviewsPage'
@@ -104,7 +106,10 @@ export default function App() {
                       }
                     />
                     <Route path="login" element={<AccountAuthPage />} />
-                    <Route path="register" element={<AccountAuthPage />} />
+                    <Route path="register" element={<AccountAuthPage key="register" />} />
+                    <Route path="forgot-password" element={<ForgotPasswordPage />} />
+                    <Route path="reset-password" element={<ResetPasswordPage />} />
+                    <Route path="verify-email" element={<VerifyEmailPage />} />
                     <Route
                       path="account/profile"
                       element={
@@ -295,6 +300,8 @@ export default function App() {
                     <Route path="questions" element={<QuestionsAdminPage />} />
                     <Route path="tickets" element={<TicketsAdminPage />} />
                     <Route path="tickets/:ticketNumber" element={<TicketDetailAdminPage />} />
+                    <Route path="contact-messages" element={<ContactMessagesAdminPage />} />
+                    <Route path="inbox" element={<NotificationsPage />} />
                     <Route path="home" element={<HomeSectionsAdminPage />} />
                     <Route path="banners" element={<BannersAdminPage />} />
                     <Route path="pages" element={<PagesAdminPage />} />
