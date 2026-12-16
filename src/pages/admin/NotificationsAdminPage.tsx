@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Bell, Mail, MessageSquare, Pencil, Search } from 'lucide-react'
+import { Bell, Mail, MessageCircle, MessageSquare, Pencil, Search } from 'lucide-react'
 import { AdminPageHeader } from '@/components/layout/AdminLayout'
 import { EmptyState, ErrorState, Field, Modal, PageLoader, Spinner } from '@/components/ui'
 import { useToast } from '@/context/ToastContext'
@@ -8,6 +8,7 @@ import type { PagedResult } from '@/lib/apiClient'
 import {
   notificationAdminService,
   type DeliveryLog,
+  type DeliveryLogChannel,
   type DeliveryStatus,
   type NotificationAudience,
   type NotificationChannel,
@@ -20,7 +21,10 @@ const CHANNEL: Record<NotificationChannel, { label: string; icon: typeof Bell }>
   sms: { label: 'SMS', icon: MessageSquare },
   email: { label: 'Email', icon: Mail },
   inApp: { label: 'In-app', icon: Bell },
+  whatsApp: { label: 'WhatsApp', icon: MessageCircle },
 }
+
+const LOG_TABS: Record<DeliveryLogChannel, string> = { sms: 'SMS log', email: 'Email log', whatsApp: 'WhatsApp log' }
 
 const AUDIENCE: Record<NotificationAudience, string> = { buyer: 'Buyer', seller: 'Seller', admin: 'Admin' }
 
@@ -31,25 +35,25 @@ const STATUS_STYLE: Record<DeliveryStatus, string> = {
   skipped: 'bg-slate-100 text-slate-600',
 }
 
-/** Admin > Notifications: message templates (SMS DLT ids, email and in-app text) and the SMS / email delivery log. Needs content.manage. */
+/** Admin > Notifications: message templates (SMS DLT ids, email, in-app and WhatsApp text) and the SMS / email / WhatsApp delivery logs. Needs content.manage. */
 export default function NotificationsAdminPage() {
-  const [tab, setTab] = useState<'templates' | 'sms' | 'email'>('templates')
+  const [tab, setTab] = useState<'templates' | DeliveryLogChannel>('templates')
   return (
     <>
       <AdminPageHeader
         title="Notifications"
-        description="Every customer and seller message is sent from these templates. SMS text must match the DLT-approved template; paste its id here before go-live."
+        description="Every customer and seller message is sent from these templates. SMS text must match the DLT-approved template; paste its id here before go-live. WhatsApp uses the approved Meta template set in the API configuration."
         actions={
-          <div className="flex gap-2">
-            {(['templates', 'sms', 'email'] as const).map((t) => (
+          <div className="flex flex-wrap gap-2">
+            {(['templates', 'sms', 'email', 'whatsApp'] as const).map((t) => (
               <button key={t} type="button" onClick={() => setTab(t)} className={cn('btn btn-sm rounded-full', tab === t ? 'btn-primary' : 'btn-outline')}>
-                {t === 'templates' ? 'Templates' : t === 'sms' ? 'SMS log' : 'Email log'}
+                {t === 'templates' ? 'Templates' : LOG_TABS[t]}
               </button>
             ))}
           </div>
         }
       />
-      {tab === 'templates' ? <TemplatesPanel /> : <LogPanel channel={tab} />}
+      {tab === 'templates' ? <TemplatesPanel /> : <LogPanel key={tab} channel={tab} />}
     </>
   )
 }
@@ -109,6 +113,7 @@ function TemplatesPanel() {
           <option value="sms">SMS</option>
           <option value="email">Email</option>
           <option value="inApp">In-app</option>
+          <option value="whatsApp">WhatsApp</option>
         </select>
       </div>
 
@@ -128,7 +133,7 @@ function TemplatesPanel() {
                   </span>
                 )}
               </div>
-              <ul className="mt-3 grid gap-3 lg:grid-cols-3">
+              <ul className="mt-3 grid gap-3 lg:grid-cols-2 xl:grid-cols-4">
                 {rows.map((t) => {
                   const Icon = CHANNEL[t.channel].icon
                   return (
@@ -149,6 +154,7 @@ function TemplatesPanel() {
                           DLT: {t.dltTemplateId ?? 'not set'}
                         </p>
                       )}
+                      {t.channel === 'whatsApp' && <WhatsAppMapping template={t} className="mt-2 text-[11px]" />}
                     </li>
                   )
                 })}
@@ -172,6 +178,19 @@ function TemplatesPanel() {
   )
 }
 
+/** The Meta template behind a WhatsApp row (from the API configuration), or a warning that it is not set up yet. */
+function WhatsAppMapping({ template, className }: { template: NotificationTemplate; className?: string }) {
+  const wa = template.whatsApp
+  if (!wa) return <p className={cn('text-amber-700', className)}>Meta template: not configured, so not sent on WhatsApp</p>
+  return (
+    <p className={cn('text-slate-500', className)}>
+      Meta: <span className="font-mono">{wa.name}</span> ({wa.language})
+      {wa.bodyParameters.length > 0 && <> · variables {wa.bodyParameters.map((p, i) => `{{${i + 1}}}=${p}`).join(', ')}</>}
+      {wa.buttonUrlParameter && <> · button {wa.buttonUrlParameter}</>}
+    </p>
+  )
+}
+
 function TemplateEditor({ template, onClose, onSaved }: { template: NotificationTemplate; onClose: () => void; onSaved: (t: NotificationTemplate) => void }) {
   const toast = useToast()
   const [subject, setSubject] = useState(template.subject ?? '')
@@ -183,23 +202,25 @@ function TemplateEditor({ template, onClose, onSaved }: { template: Notification
   const [preview, setPreview] = useState<{ subject?: string; body: string; missingPlaceholders: string[] } | null>(null)
 
   const isSms = template.channel === 'sms'
+  const isWhatsApp = template.channel === 'whatsApp'
+  const noSubject = isSms || isWhatsApp
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       notificationAdminService
-        .preview({ subject: isSms ? undefined : subject, body })
+        .preview({ subject: noSubject ? undefined : subject, body })
         .then(setPreview)
         .catch(() => setPreview(null))
     }, 300)
     return () => window.clearTimeout(timer)
-  }, [subject, body, isSms])
+  }, [subject, body, noSubject])
 
   const save = async () => {
     setSaving(true)
     setError(null)
     try {
       const saved = await notificationAdminService.updateTemplate(template.id, {
-        subject: isSms ? undefined : subject,
+        subject: noSubject ? undefined : subject,
         body,
         dltTemplateId: isSms ? dlt || undefined : undefined,
         isActive: active,
@@ -240,18 +261,38 @@ function TemplateEditor({ template, onClose, onSaved }: { template: Notification
             <code key={p} className="mr-1 rounded bg-slate-100 px-1">{`{{${p}}}`}</code>
           ))}
         </p>
-        {!isSms && (
+        {!noSubject && (
           <Field label={template.channel === 'email' ? 'Email subject' : 'Title'} htmlFor="tpl-subject">
             <input id="tpl-subject" className="input" value={subject} maxLength={200} onChange={(e) => setSubject(e.target.value)} />
           </Field>
         )}
-        <Field label="Message" htmlFor="tpl-body" hint={isSms ? `${body.length} characters (one SMS is 160; Unicode 70)` : undefined}>
-          <textarea id="tpl-body" className="input min-h-36 font-mono text-sm" value={body} maxLength={isSms ? 1000 : 4000} onChange={(e) => setBody(e.target.value)} />
+        <Field
+          label={isWhatsApp ? 'Preview text' : 'Message'}
+          htmlFor="tpl-body"
+          hint={
+            isSms
+              ? `${body.length} characters (one SMS is 160; Unicode 70)`
+              : isWhatsApp
+                ? 'Shown here and in the WhatsApp log only. WhatsApp sends the approved Meta template below, filled with its variables.'
+                : undefined
+          }
+        >
+          <textarea id="tpl-body" className="input min-h-36 font-mono text-sm" value={body} maxLength={noSubject ? 1000 : 4000} onChange={(e) => setBody(e.target.value)} />
         </Field>
         {isSms && (
           <Field label="DLT template id" htmlFor="tpl-dlt" hint="From the DLT portal. Required by Indian SMS gateways in production.">
             <input id="tpl-dlt" className="input" value={dlt} maxLength={30} onChange={(e) => setDlt(e.target.value)} />
           </Field>
+        )}
+        {isWhatsApp && (
+          <div className="rounded-xl border border-slate-200 p-3 text-xs">
+            <p className="font-semibold text-slate-700">Meta template (API configuration)</p>
+            <WhatsAppMapping template={template} className="mt-1" />
+            <p className="mt-1 text-slate-500">
+              Set in appsettings <code>WhatsApp:Meta:NotificationTemplates</code> under <code>{template.code}</code>: an approved Utility template name,
+              language and the ordered body variables. Changing it needs no code change.
+            </p>
+          </div>
         )}
         <label className="flex items-center gap-2 text-sm font-medium">
           <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="h-4 w-4" /> Send this message
@@ -274,7 +315,7 @@ function TemplateEditor({ template, onClose, onSaved }: { template: Notification
   )
 }
 
-function LogPanel({ channel }: { channel: 'sms' | 'email' }) {
+function LogPanel({ channel }: { channel: DeliveryLogChannel }) {
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<DeliveryStatus | ''>('')
   const [search, setSearch] = useState('')
@@ -306,7 +347,7 @@ function LogPanel({ channel }: { channel: 'sms' | 'email' }) {
           setQuery(search.trim())
         }}
       >
-        <input className="input min-w-56 flex-1" placeholder={channel === 'sms' ? 'Search masked mobile or text' : 'Search masked email or subject'} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input className="input min-w-56 flex-1" placeholder={channel === 'email' ? 'Search masked email or subject' : channel === 'whatsApp' ? 'Search masked mobile, text or Meta template' : 'Search masked mobile or text'} value={search} onChange={(e) => setSearch(e.target.value)} />
         <select className="input w-auto" value={status} onChange={(e) => setStatus(e.target.value as DeliveryStatus | '')} aria-label="Status">
           <option value="">All statuses</option>
           <option value="sent">Sent</option>
@@ -324,7 +365,7 @@ function LogPanel({ channel }: { channel: 'sms' | 'email' }) {
       ) : !data ? (
         <PageLoader />
       ) : !data.items.length ? (
-        <EmptyState icon={channel === 'sms' ? <MessageSquare className="h-7 w-7" /> : <Mail className="h-7 w-7" />} title="Nothing sent yet" description="Messages appear here as customers and sellers are notified." />
+        <EmptyState icon={channel === 'email' ? <Mail className="h-7 w-7" /> : channel === 'whatsApp' ? <MessageCircle className="h-7 w-7" /> : <MessageSquare className="h-7 w-7" />} title="Nothing sent yet" description="Messages appear here as customers and sellers are notified." />
       ) : (
         <div className="card overflow-x-auto">
           <table className="w-full text-sm">
@@ -333,7 +374,7 @@ function LogPanel({ channel }: { channel: 'sms' | 'email' }) {
                 <th className="px-4 py-3">When</th>
                 <th className="px-4 py-3">Template</th>
                 <th className="px-4 py-3">To</th>
-                <th className="px-4 py-3">{channel === 'sms' ? 'Text' : 'Subject'}</th>
+                <th className="px-4 py-3">{channel === 'email' ? 'Subject' : 'Text'}</th>
                 <th className="px-4 py-3">Status</th>
               </tr>
             </thead>
@@ -343,7 +384,10 @@ function LogPanel({ channel }: { channel: 'sms' | 'email' }) {
                   <td className="px-4 py-3 whitespace-nowrap text-slate-500">{formatDateTime(l.createdAt)}</td>
                   <td className="px-4 py-3 font-mono text-xs">{l.templateCode}</td>
                   <td className="px-4 py-3 whitespace-nowrap">{l.recipient}</td>
-                  <td className="max-w-md px-4 py-3 text-slate-700">{channel === 'sms' ? l.body : l.subject}</td>
+                  <td className="max-w-md px-4 py-3 whitespace-pre-line text-slate-700">
+                    {channel === 'email' ? l.subject : l.body}
+                    {l.metaTemplateName && <p className="mt-1 font-mono text-[11px] text-slate-500">Meta: {l.metaTemplateName}</p>}
+                  </td>
                   <td className="px-4 py-3">
                     <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold capitalize', STATUS_STYLE[l.status])}>{l.status}</span>
                     {l.error && <p className="mt-1 text-xs text-red-600">{l.error}</p>}

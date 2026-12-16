@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bell, CheckCheck, Mail, MessageSquare, Settings2 } from 'lucide-react'
+import { Bell, CheckCheck, Mail, MessageCircle, MessageSquare, Settings2 } from 'lucide-react'
 import { EmptyState, ErrorState, PageLoader, Spinner } from '@/components/ui'
 import { timeAgo } from '@/components/notifications/NotificationBell'
 import { useToast } from '@/context/ToastContext'
@@ -26,7 +26,7 @@ const FILTERS: Array<{ id: 'all' | 'unread' | NotificationCategory; label: strin
   { id: 'account', label: 'Account' },
 ]
 
-/** Full notifications page with filters and the SMS / email preferences. Used by customers and sellers. */
+/** Full notifications page with filters and the SMS / email / WhatsApp preferences. Used by customers and sellers. */
 export default function NotificationsPage() {
   const toast = useToast()
   const navigate = useNavigate()
@@ -196,14 +196,14 @@ function PreferencesPanel() {
     void load()
   }, [load])
 
-  const toggle = (category: NotificationCategory, channel: 'sms' | 'email') =>
+  const toggle = (category: NotificationCategory, channel: 'sms' | 'email' | 'whatsApp') =>
     setPrefs((p) => p?.map((x) => (x.category === category ? { ...x, [channel]: !x[channel] } : x)) ?? null)
 
   const save = async () => {
     if (!prefs) return
     setSaving(true)
     try {
-      setPrefs(await notificationService.savePreferences(prefs.map((p) => ({ category: p.category, sms: p.sms, email: p.email }))))
+      setPrefs(await notificationService.savePreferences(prefs.map((p) => ({ category: p.category, sms: p.sms, email: p.email, whatsApp: p.whatsApp }))))
       toast.success('Preferences saved')
     } catch (e) {
       toast.error('Could not save', errorText(e, ''))
@@ -224,6 +224,7 @@ function PreferencesPanel() {
               <th className="px-5 py-3">Category</th>
               <th className="px-3 py-3 text-center"><MessageSquare className="mx-auto h-4 w-4" aria-hidden /><span className="sr-only">SMS</span><span aria-hidden>SMS</span></th>
               <th className="px-3 py-3 text-center"><Mail className="mx-auto h-4 w-4" aria-hidden /><span className="sr-only">Email</span><span aria-hidden>Email</span></th>
+              <th className="px-3 py-3 text-center"><MessageCircle className="mx-auto h-4 w-4" aria-hidden /><span className="sr-only">WhatsApp</span><span aria-hidden>WhatsApp</span></th>
               <th className="px-3 py-3 text-center"><Bell className="mx-auto h-4 w-4" aria-hidden /><span className="sr-only">In-app</span><span aria-hidden>In-app</span></th>
             </tr>
           </thead>
@@ -239,6 +240,9 @@ function PreferencesPanel() {
                 </td>
                 <td className="px-3 py-4 text-center">
                   <input type="checkbox" className="h-4 w-4" checked={p.email} onChange={() => toggle(p.category, 'email')} aria-label={`${p.label} by email`} />
+                </td>
+                <td className="px-3 py-4 text-center">
+                  <input type="checkbox" className="h-4 w-4" checked={p.whatsApp} onChange={() => toggle(p.category, 'whatsApp')} aria-label={`${p.label} on WhatsApp`} />
                 </td>
                 <td className="px-3 py-4 text-center">
                   <input type="checkbox" className="h-4 w-4" checked disabled aria-label={`${p.label} in the app (always on)`} />

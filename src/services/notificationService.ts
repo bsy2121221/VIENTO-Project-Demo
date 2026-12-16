@@ -2,11 +2,13 @@
 //   Me:    GET /me/notifications, GET /me/notifications/unread-count, POST /me/notifications/{id}/read,
 //          POST /me/notifications/read-all, GET/PUT /me/notifications/preferences
 //   Admin: GET /admin/notifications/templates, PUT /admin/notifications/templates/{id},
-//          POST /admin/notifications/templates/preview, GET /admin/notifications/logs
+//          POST /admin/notifications/templates/preview, GET /admin/notifications/logs (channel sms | email | whatsApp)
 import { apiClient, type PagedResult } from '@/lib/apiClient'
 
 export type NotificationCategory = 'orders' | 'returns' | 'reviews' | 'support' | 'account' | 'offers'
-export type NotificationChannel = 'sms' | 'email' | 'inApp'
+export type NotificationChannel = 'sms' | 'email' | 'inApp' | 'whatsApp'
+/** Channels with a delivery log (in-app has none: the bell itself is the record). */
+export type DeliveryLogChannel = 'sms' | 'email' | 'whatsApp'
 export type NotificationAudience = 'buyer' | 'seller' | 'admin'
 export type DeliveryStatus = 'sending' | 'sent' | 'failed' | 'skipped'
 
@@ -42,6 +44,7 @@ export interface NotificationPreference {
   description: string
   sms: boolean
   email: boolean
+  whatsApp: boolean
   inApp: boolean
 }
 
@@ -57,9 +60,18 @@ export interface NotificationTemplate {
   body: string
   dltTemplateId?: string
   isActive: boolean
+  /** WhatsApp rows only: the Meta template configured in appsettings (WhatsApp:Meta:NotificationTemplates). Missing = not sent on WhatsApp. */
+  whatsApp?: WhatsAppTemplateInfo
   placeholders: string[]
   updatedAt?: string
   rowVersion: string
+}
+
+export interface WhatsAppTemplateInfo {
+  name: string
+  language: string
+  bodyParameters: string[]
+  buttonUrlParameter?: string
 }
 
 export interface DeliveryLog {
@@ -71,6 +83,7 @@ export interface DeliveryLog {
   subject?: string
   body?: string
   dltTemplateId?: string
+  metaTemplateName?: string
   status: DeliveryStatus
   error?: string
   createdAt: string
@@ -84,7 +97,7 @@ export const notificationService = {
   markRead: (id: number) => apiClient.post<UnreadCount>(`/me/notifications/${id}/read`),
   markAllRead: () => apiClient.post<UnreadCount>('/me/notifications/read-all'),
   preferences: () => apiClient.get<NotificationPreference[]>('/me/notifications/preferences'),
-  savePreferences: (items: Array<{ category: NotificationCategory; sms: boolean; email: boolean }>) =>
+  savePreferences: (items: Array<{ category: NotificationCategory; sms: boolean; email: boolean; whatsApp: boolean }>) =>
     apiClient.put<NotificationPreference[]>('/me/notifications/preferences', { items }),
 }
 
@@ -95,6 +108,6 @@ export const notificationAdminService = {
     apiClient.put<NotificationTemplate>(`/admin/notifications/templates/${id}`, body),
   preview: (body: { subject?: string; body: string; data?: Record<string, string> }) =>
     apiClient.post<{ subject?: string; body: string; missingPlaceholders: string[] }>('/admin/notifications/templates/preview', body),
-  logs: (params: { channel: 'sms' | 'email'; status?: DeliveryStatus; templateCode?: string; search?: string; pageNumber?: number; pageSize?: number }) =>
+  logs: (params: { channel: DeliveryLogChannel; status?: DeliveryStatus; templateCode?: string; search?: string; pageNumber?: number; pageSize?: number }) =>
     apiClient.get<PagedResult<DeliveryLog>>('/admin/notifications/logs', { query: { ...params } }),
 }
