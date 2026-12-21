@@ -1,1 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b1f45"/><path d="M14 16h8l10 26 10-26h8L36 50h-8z" fill="#d4a93a"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Vientobazar">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f2c94c"/>
+      <stop offset="55%" stop-color="#e0a82e"/>
+      <stop offset="100%" stop-color="#c4891a"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#0b1f45"/>
+  <path
+    d="M13 13h11.5L32 40.5 39.5 13H51L36.5 52H27.5Z"
+    fill="url(#gold)"
+  />
+  <path
+    d="M9 40C12 24 24 12 46 11"
+    fill="none"
+    stroke="#f2c94c"
+    stroke-width="3.25"
+    stroke-linecap="round"
+  />
+  <circle cx="46" cy="11" r="2.4" fill="#f2c94c"/>
+</svg>
