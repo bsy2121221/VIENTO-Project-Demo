@@ -35,6 +35,7 @@ import { useAdminAuth } from '@/context/AdminAuthContext'
 import { adminCatalogService } from '@/services/catalogService'
 import { adminSellerService } from '@/services/adminSellerService'
 import { cn } from '@/lib/format'
+import { PageSuspense } from '@/components/layout/PageFallback'
 
 export function RequireAdmin({ children }: { children: React.ReactNode }) {
   const { session, loading } = useAdminAuth()
@@ -163,7 +164,9 @@ export default function AdminLayout() {
           </div>
         </header>
         <main id="main" className="p-4 sm:p-6 lg:p-8">
-          <Outlet />
+          <PageSuspense>
+            <Outlet />
+          </PageSuspense>
         </main>
       </div>
 

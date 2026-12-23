@@ -1,3 +1,4 @@
+import { lazy, type ComponentType } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { ToastProvider } from '@/context/ToastContext'
 import { CatalogProvider } from '@/context/StoreContext'
@@ -7,54 +8,113 @@ import { AdminAuthProvider } from '@/context/AdminAuthContext'
 import { CustomerAuthProvider, RequireCustomer } from '@/context/CustomerAuthContext'
 import StoreLayout, { ScrollToTop } from '@/components/layout/StoreLayout'
 import AdminLayout, { RequireAdmin } from '@/components/layout/AdminLayout'
+import { PageSuspense } from '@/components/layout/PageFallback'
+import SellerOnboardingPage, { RequireSeller } from '@/pages/seller/SellerOnboardingPage'
+// Shopper landing pages stay in the main bundle so the first visit needs no extra download.
 import HomePage from '@/pages/store/HomePage'
 import ProductsPage from '@/pages/store/ProductsPage'
 import CollectionPage from '@/pages/store/CollectionPage'
 import ProductDetailPage from '@/pages/store/ProductDetailPage'
-import CartPage from '@/pages/store/CartPage'
-import CheckoutPage from '@/pages/store/CheckoutPage'
-import OrderConfirmationPage from '@/pages/store/OrderConfirmationPage'
-import { MyOrdersPage, OrderTrackingPage, TrackOrderPage } from '@/pages/store/OrdersPages'
-import { MyReturnsPage, ReturnDetailPage } from '@/pages/store/ReturnsPages'
-import { SellerReturnDetailPage, SellerReturnsPage } from '@/pages/seller/SellerReturnsPages'
-import { RefundsAdminPage, ReturnDetailAdminPage, ReturnsAdminPage } from '@/pages/admin/ReturnsAdminPages'
-import PaymentPage from '@/pages/store/PaymentPage'
-import WishlistPage from '@/pages/store/WishlistPage'
-import CouponsAdminPage from '@/pages/admin/CouponsAdminPage'
-import { SellerCouponsPage, SellerOrderDetailPage, SellerOrdersPage } from '@/pages/seller/SellerCommercePages'
 import { NotFoundPage } from '@/pages/store/MiscPages'
-import AccountAuthPage from '@/pages/store/AccountAuthPage'
-import { AddressesPage, ProfilePage } from '@/pages/store/AccountPages'
-import { ContactPage } from '@/pages/store/InfoPages'
-import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from '@/pages/store/PasswordPages'
-import ContactMessagesAdminPage from '@/pages/admin/ContactMessagesAdminPage'
-import { AboutPage, CmsPageRoute, PolicyPage } from '@/pages/store/CmsPages'
-import NotificationsPage from '@/pages/store/NotificationsPage'
-import MyReviewsPage from '@/pages/store/MyReviewsPage'
-import { HelpCentrePage, MyTicketsPage, NewTicketPage, TicketDetailPage } from '@/pages/store/SupportPages'
-import { SellerQuestionsPage, SellerReviewsPage } from '@/pages/seller/SellerReviewsPages'
-import { SellerNewTicketPage, SellerTicketDetailPage, SellerTicketsPage } from '@/pages/seller/SellerTicketsPages'
-import { QuestionsAdminPage, ReviewsAdminPage } from '@/pages/admin/ReviewsAdminPages'
-import { TicketDetailAdminPage, TicketsAdminPage } from '@/pages/admin/TicketsAdminPages'
-import { BannersAdminPage, HomeSectionsAdminPage, PagesAdminPage, SettingsAdminPage } from '@/pages/admin/ContentAdminPages'
-import NotificationsAdminPage from '@/pages/admin/NotificationsAdminPage'
-import { SellPage, SellerShopPage } from '@/pages/store/SellerPages'
-import SellerOnboardingPage, { RequireSeller } from '@/pages/seller/SellerOnboardingPage'
-import SellerDashboardPage from '@/pages/seller/SellerDashboardPage'
-import { SellerPaymentsPage, SellerSettlementPage } from '@/pages/seller/SellerPaymentsPages'
-import SellerProductsPage from '@/pages/seller/SellerProductsPage'
-import SellerProductFormPage from '@/pages/seller/SellerProductFormPage'
-import SellerInventoryPage from '@/pages/seller/SellerInventoryPage'
-import AdminLoginPage from '@/pages/admin/AdminLoginPage'
-import DashboardPage from '@/pages/admin/DashboardPage'
-import ProductsAdminPage from '@/pages/admin/ProductsAdminPage'
-import InventoryPage from '@/pages/admin/InventoryPage'
-import { OrderDetailAdminPage, OrdersAdminPage } from '@/pages/admin/OrdersAdminPages'
-import SellersAdminPage from '@/pages/admin/SellersAdminPage'
-import CategoriesAdminPage from '@/pages/admin/CategoriesAdminPage'
-import AttributesAdminPage from '@/pages/admin/AttributesAdminPage'
-import { FinanceAdminPage, SettlementDetailAdminPage, SettlementsAdminPage } from '@/pages/admin/FinanceAdminPages'
-import { AuditLogPage, ReportsAdminPage } from '@/pages/admin/ReportsAdminPages'
+
+// Phase 8 (performance): every other page is a separate file, downloaded the first time it is opened.
+// `named` loads a named export: named(() => import('./x'), 'Foo').
+function named<M extends Record<string, unknown>, K extends keyof M>(load: () => Promise<M>, key: K) {
+  return lazy(async () => ({ default: (await load())[key] as ComponentType }))
+}
+
+const store = () => import('@/pages/store/OrdersPages')
+const returns = () => import('@/pages/store/ReturnsPages')
+const sellerReturns = () => import('@/pages/seller/SellerReturnsPages')
+const adminReturns = () => import('@/pages/admin/ReturnsAdminPages')
+const sellerCommerce = () => import('@/pages/seller/SellerCommercePages')
+const account = () => import('@/pages/store/AccountPages')
+const password = () => import('@/pages/store/PasswordPages')
+const cms = () => import('@/pages/store/CmsPages')
+const support = () => import('@/pages/store/SupportPages')
+const sellerReviews = () => import('@/pages/seller/SellerReviewsPages')
+const sellerTickets = () => import('@/pages/seller/SellerTicketsPages')
+const adminReviews = () => import('@/pages/admin/ReviewsAdminPages')
+const adminTickets = () => import('@/pages/admin/TicketsAdminPages')
+const adminContent = () => import('@/pages/admin/ContentAdminPages')
+const sellerPages = () => import('@/pages/store/SellerPages')
+const sellerPayments = () => import('@/pages/seller/SellerPaymentsPages')
+const adminOrders = () => import('@/pages/admin/OrdersAdminPages')
+const adminFinance = () => import('@/pages/admin/FinanceAdminPages')
+const adminReports = () => import('@/pages/admin/ReportsAdminPages')
+
+const CartPage = lazy(() => import('@/pages/store/CartPage'))
+const CheckoutPage = lazy(() => import('@/pages/store/CheckoutPage'))
+const OrderConfirmationPage = lazy(() => import('@/pages/store/OrderConfirmationPage'))
+const MyOrdersPage = named(store, 'MyOrdersPage')
+const OrderTrackingPage = named(store, 'OrderTrackingPage')
+const TrackOrderPage = named(store, 'TrackOrderPage')
+const MyReturnsPage = named(returns, 'MyReturnsPage')
+const ReturnDetailPage = named(returns, 'ReturnDetailPage')
+const SellerReturnsPage = named(sellerReturns, 'SellerReturnsPage')
+const SellerReturnDetailPage = named(sellerReturns, 'SellerReturnDetailPage')
+const ReturnsAdminPage = named(adminReturns, 'ReturnsAdminPage')
+const ReturnDetailAdminPage = named(adminReturns, 'ReturnDetailAdminPage')
+const RefundsAdminPage = named(adminReturns, 'RefundsAdminPage')
+const PaymentPage = lazy(() => import('@/pages/store/PaymentPage'))
+const WishlistPage = lazy(() => import('@/pages/store/WishlistPage'))
+const CouponsAdminPage = lazy(() => import('@/pages/admin/CouponsAdminPage'))
+const SellerCouponsPage = named(sellerCommerce, 'SellerCouponsPage')
+const SellerOrderDetailPage = named(sellerCommerce, 'SellerOrderDetailPage')
+const SellerOrdersPage = named(sellerCommerce, 'SellerOrdersPage')
+const AccountAuthPage = lazy(() => import('@/pages/store/AccountAuthPage'))
+const AddressesPage = named(account, 'AddressesPage')
+const ProfilePage = named(account, 'ProfilePage')
+const ContactPage = named(() => import('@/pages/store/InfoPages'), 'ContactPage')
+const ForgotPasswordPage = named(password, 'ForgotPasswordPage')
+const ResetPasswordPage = named(password, 'ResetPasswordPage')
+const VerifyEmailPage = named(password, 'VerifyEmailPage')
+const ContactMessagesAdminPage = lazy(() => import('@/pages/admin/ContactMessagesAdminPage'))
+const AboutPage = named(cms, 'AboutPage')
+const CmsPageRoute = named(cms, 'CmsPageRoute')
+const PolicyPage = named(cms, 'PolicyPage')
+const NotificationsPage = lazy(() => import('@/pages/store/NotificationsPage'))
+const MyReviewsPage = lazy(() => import('@/pages/store/MyReviewsPage'))
+const HelpCentrePage = named(support, 'HelpCentrePage')
+const MyTicketsPage = named(support, 'MyTicketsPage')
+const NewTicketPage = named(support, 'NewTicketPage')
+const TicketDetailPage = named(support, 'TicketDetailPage')
+const SellerQuestionsPage = named(sellerReviews, 'SellerQuestionsPage')
+const SellerReviewsPage = named(sellerReviews, 'SellerReviewsPage')
+const SellerNewTicketPage = named(sellerTickets, 'SellerNewTicketPage')
+const SellerTicketDetailPage = named(sellerTickets, 'SellerTicketDetailPage')
+const SellerTicketsPage = named(sellerTickets, 'SellerTicketsPage')
+const QuestionsAdminPage = named(adminReviews, 'QuestionsAdminPage')
+const ReviewsAdminPage = named(adminReviews, 'ReviewsAdminPage')
+const TicketDetailAdminPage = named(adminTickets, 'TicketDetailAdminPage')
+const TicketsAdminPage = named(adminTickets, 'TicketsAdminPage')
+const BannersAdminPage = named(adminContent, 'BannersAdminPage')
+const HomeSectionsAdminPage = named(adminContent, 'HomeSectionsAdminPage')
+const PagesAdminPage = named(adminContent, 'PagesAdminPage')
+const SettingsAdminPage = named(adminContent, 'SettingsAdminPage')
+const NotificationsAdminPage = lazy(() => import('@/pages/admin/NotificationsAdminPage'))
+const SellPage = named(sellerPages, 'SellPage')
+const SellerShopPage = named(sellerPages, 'SellerShopPage')
+const SellerDashboardPage = lazy(() => import('@/pages/seller/SellerDashboardPage'))
+const SellerPaymentsPage = named(sellerPayments, 'SellerPaymentsPage')
+const SellerSettlementPage = named(sellerPayments, 'SellerSettlementPage')
+const SellerProductsPage = lazy(() => import('@/pages/seller/SellerProductsPage'))
+const SellerProductFormPage = lazy(() => import('@/pages/seller/SellerProductFormPage'))
+const SellerInventoryPage = lazy(() => import('@/pages/seller/SellerInventoryPage'))
+const AdminLoginPage = lazy(() => import('@/pages/admin/AdminLoginPage'))
+const DashboardPage = lazy(() => import('@/pages/admin/DashboardPage'))
+const ProductsAdminPage = lazy(() => import('@/pages/admin/ProductsAdminPage'))
+const InventoryPage = lazy(() => import('@/pages/admin/InventoryPage'))
+const OrderDetailAdminPage = named(adminOrders, 'OrderDetailAdminPage')
+const OrdersAdminPage = named(adminOrders, 'OrdersAdminPage')
+const SellersAdminPage = lazy(() => import('@/pages/admin/SellersAdminPage'))
+const CategoriesAdminPage = lazy(() => import('@/pages/admin/CategoriesAdminPage'))
+const AttributesAdminPage = lazy(() => import('@/pages/admin/AttributesAdminPage'))
+const FinanceAdminPage = named(adminFinance, 'FinanceAdminPage')
+const SettlementDetailAdminPage = named(adminFinance, 'SettlementDetailAdminPage')
+const SettlementsAdminPage = named(adminFinance, 'SettlementsAdminPage')
+const AuditLogPage = named(adminReports, 'AuditLogPage')
+const ReportsAdminPage = named(adminReports, 'ReportsAdminPage')
 
 export default function App() {
   return (
@@ -270,7 +330,7 @@ export default function App() {
                     <Route path="policies/:slug" element={<PolicyPage />} />
                     <Route path="*" element={<NotFoundPage />} />
                   </Route>
-                  <Route path="admin/login" element={<AdminLoginPage />} />
+                  <Route path="admin/login" element={<PageSuspense><AdminLoginPage /></PageSuspense>} />
                   <Route
                     path="admin"
                     element={

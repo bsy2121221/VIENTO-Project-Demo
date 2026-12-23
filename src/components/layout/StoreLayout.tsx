@@ -9,6 +9,7 @@ import { useToast } from '@/context/ToastContext'
 import { CategoryIcon, tint } from '@/components/marketplace'
 import { useCatalog } from '@/context/StoreContext'
 import { cn } from '@/lib/format'
+import { PageSuspense } from '@/components/layout/PageFallback'
 import { homeFor } from '@/lib/sessionHome'
 import { useSession } from '@/lib/tokenStore'
 import { authService } from '@/services/authService'
@@ -514,7 +515,9 @@ export default function StoreLayout() {
       </a>
       <Header />
       <main id="main" className="flex-1">
-        <Outlet />
+        <PageSuspense>
+          <Outlet />
+        </PageSuspense>
       </main>
       <Footer />
     </div>
