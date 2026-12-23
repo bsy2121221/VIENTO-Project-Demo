@@ -12,6 +12,7 @@ import type { Shop } from '@/types'
 import { useToast } from '@/context/ToastContext'
 import { hasRole, useSession } from '@/lib/tokenStore'
 import { isApiError } from '@/lib/apiError'
+import { useSeo } from '@/lib/seo'
 import { USE_ADMIN_LOGIN, sellerHome } from '@/lib/sessionHome'
 import { authService, type OtpChallenge } from '@/services/authService'
 import { SELLER_STATUS_TEXT } from '@/services/sellerOnboardingService'
@@ -42,6 +43,7 @@ const normaliseMobile = (v: string) => v.replace(/[\s-]/g, '').replace(/^(\+91|9
 const isValidMobile = (v: string) => /^[6-9]\d{9}$/.test(normaliseMobile(v))
 
 export function SellPage() {
+  useSeo({ title: 'Sell on Vientobazar', description: 'Start selling to customers across India. Simple OTP sign-up, weekly payouts and shipping support.' })
   const { categories } = useCatalog()
   const session = useSession()
   const seller = hasRole(session.user, 'Seller') && session.user?.sellerCode ? session.user : null
@@ -309,6 +311,21 @@ export function SellerShopPage() {
       cancelled = true
     }
   }, [slug, attempt])
+
+  useSeo(
+    loading
+      ? null
+      : shop
+        ? {
+            title: shop.shopName,
+            description: shop.description || `Shop products from ${shop.shopName} on Vientobazar.`,
+            canonicalPath: `/sellers/${shop.slug}`,
+            image: shop.logoUrl,
+          }
+        : notFound
+          ? { title: 'Shop not found', noindex: true }
+          : null,
+  )
 
   if (loading) return <PageLoader label="Loading shop…" />
   if (error) return <ErrorState message={error} onRetry={() => setAttempt((a) => a + 1)} />

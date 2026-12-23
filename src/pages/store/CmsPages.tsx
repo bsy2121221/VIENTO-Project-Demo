@@ -4,6 +4,7 @@ import { Breadcrumbs, ErrorState, PageLoader } from '@/components/ui'
 import Markdown from '@/components/content/Markdown'
 import { isApiError } from '@/lib/apiError'
 import { cn } from '@/lib/format'
+import { useSeo } from '@/lib/seo'
 import { contentService } from '@/services/contentService'
 import type { CmsPage, PageGroup } from '@/types/content'
 import { NotFoundPage } from './MiscPages'
@@ -52,20 +53,9 @@ export function useCmsPages(group: PageGroup) {
   return pages
 }
 
-/** Sets the browser tab title and meta description while the page is shown. */
+/** Sets the title, meta description and canonical URL while the page is shown (Phase 8: shared useSeo). */
 function usePageMeta(page: CmsPage | null) {
-  useEffect(() => {
-    if (!page) return
-    const previous = document.title
-    document.title = `${page.title} | VIENTo`
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="description"]')
-    const previousDescription = meta?.content
-    if (meta && page.metaDescription) meta.content = page.metaDescription
-    return () => {
-      document.title = previous
-      if (meta && previousDescription !== undefined) meta.content = previousDescription
-    }
-  }, [page])
+  useSeo(page ? { title: page.title, description: page.metaDescription || page.body } : null)
 }
 
 function PageBody({ state, retry, children }: { state: PageState; retry: () => void; children: (page: CmsPage) => React.ReactNode }) {

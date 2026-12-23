@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useSeo } from '@/lib/seo'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { ArrowRight, CalendarClock, FileSearch, LifeBuoy, MapPin, PackageSearch, Receipt, RotateCcw, Undo2, XCircle } from 'lucide-react'
 import OrderTimeline from '@/components/product/OrderTimeline'
@@ -24,6 +25,7 @@ import { formatPrice2 } from './CartPage'
 
 /** Orders are now in the customer's account, so "Track order" sends signed-in shoppers to My orders. */
 export function TrackOrderPage() {
+  useSeo({ title: 'Track your order', noindex: true })
   return <Navigate to="/orders" replace />
 }
 

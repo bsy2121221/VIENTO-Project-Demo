@@ -1,8 +1,11 @@
 import { Link } from 'react-router-dom'
 import { Compass } from 'lucide-react'
 import { EmptyState } from '@/components/ui'
+import { useSeo } from '@/lib/seo'
 
 export function NotFoundPage() {
+  // The SPA answers every URL with 200, so tell crawlers this one is not a real page.
+  useSeo({ title: 'Page not found', noindex: true })
   return (
     <div className="container-page py-20">
       <EmptyState

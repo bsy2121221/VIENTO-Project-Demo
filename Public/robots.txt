@@ -1,0 +1,20 @@
+# Phase 8 SEO. Private and transactional pages are kept out of search engines.
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /seller/
+Disallow: /account
+Disallow: /cart
+Disallow: /checkout
+Disallow: /order-confirmation
+Disallow: /orders
+Disallow: /returns
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /verify-email
+Disallow: /track
+Disallow: /*?*q=
+
+Sitemap: https://vientobazar.com/sitemap.xml

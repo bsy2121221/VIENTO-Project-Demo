@@ -1,4 +1,5 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useSeo } from '@/lib/seo'
 import { ArrowRight, CreditCard, LifeBuoy, MessageSquarePlus, Package, RotateCcw, Store, Truck, UserRound } from 'lucide-react'
 import { Breadcrumbs } from '@/components/ui'
 import { NewTicketForm, RequesterTicketList, RequesterTicketView } from '@/components/support/TicketUi'
@@ -16,6 +17,7 @@ const TOPICS = [
 
 /** Help centre: topics, the FAQ, and the way to reach the support team. */
 export function HelpCentrePage() {
+  useSeo({ title: 'Help centre', description: 'Answers about orders, delivery, returns, refunds and payments on Vientobazar.' })
   const { user } = useCustomerAuth()
   return (
     <div className="container-page py-8">

@@ -3,6 +3,7 @@ import ProductBrowser from '@/components/product/ProductBrowser'
 import { Breadcrumbs, PageLoader } from '@/components/ui'
 import { useCatalog, useLookups } from '@/context/StoreContext'
 import { CategoryBubble, tint } from '@/components/marketplace'
+import { useSeo } from '@/lib/seo'
 
 /** /collections/:slug: one category (any level) with its sub-categories, filters and an infinite product grid. */
 export default function CollectionPage() {
@@ -11,6 +12,15 @@ export default function CollectionPage() {
   const lookups = useLookups()
   const category = lookups.category(slug)
   const root = lookups.rootCategory(slug)
+  useSeo(
+    category
+      ? {
+          title: category.name,
+          description: category.description || `Shop ${category.name} online at Vientobazar, from VIENTo and trusted sellers across India.`,
+          canonicalPath: `/collections/${category.id}`,
+        }
+      : null,
+  )
 
   // Categories load asynchronously; only redirect once we know the slug is unknown or hidden.
   if (loading && !category) return <PageLoader label="Loading…" />

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSeo } from '@/lib/seo'
 import { Link } from 'react-router-dom'
 import { ArrowRight, CookingPot, Quote, Star, Store } from 'lucide-react'
 import ShopCard from '@/components/product/ShopCard'
@@ -485,6 +486,7 @@ function HomeSkeleton() {
 
 /* ---------- Page ---------- */
 export default function HomePage() {
+  useSeo({ canonicalPath: '/' })
   const { categories, shops, error: catalogError, reload } = useCatalog()
   const [home, setHome] = useState<HomePageData | null>(lastHome)
   const [error, setError] = useState<string | null>(null)

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSeo } from '@/lib/seo'
 import { Link } from 'react-router-dom'
 import { CheckCircle2, Clock, LifeBuoy, Mail, MapPin, MessageSquarePlus, Phone, Send } from 'lucide-react'
 import { Breadcrumbs, Field, Spinner } from '@/components/ui'
@@ -17,6 +18,7 @@ type ContactErrors = Partial<Record<keyof ContactForm, string>>
  * Signed-in customers also get a shortcut to raise a tracked support ticket.
  */
 export function ContactPage() {
+  useSeo({ title: 'Contact us', description: 'Questions about a product, a bulk order or an existing order? Contact the Vientobazar team.' })
   const { user } = useCustomerAuth()
   const settings = useSiteSettings()
   const toast = useToast()

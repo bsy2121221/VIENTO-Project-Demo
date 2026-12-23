@@ -4,6 +4,7 @@ import { Breadcrumbs } from '@/components/ui'
 import { CategoryChip } from '@/components/marketplace'
 import { useCatalog, useLookups } from '@/context/StoreContext'
 import { cn } from '@/lib/format'
+import { useSeo } from '@/lib/seo'
 
 /** /products: search across the whole marketplace (?q=, ?category=, filters in the URL). */
 export default function ProductsPage() {
@@ -13,6 +14,14 @@ export default function ProductsPage() {
   const q = params.get('q') ?? ''
   const category = params.get('category') ?? ''
   const active = lookups.category(category)
+  // Search results stay out of Google (thin, endless URLs); a category filter points at its collection page.
+  useSeo(
+    q
+      ? { title: `Search: ${q}`, noindex: true }
+      : active
+        ? { title: active.name, description: active.description || `Shop ${active.name} online at Vientobazar.`, canonicalPath: `/collections/${active.id}` }
+        : { title: 'Shop all products', description: 'Browse home, kitchen, fashion, tools and more from VIENTo and trusted sellers across India.', canonicalPath: '/products' },
+  )
 
   const pickCategory = (slug: string | null) => {
     const next = new URLSearchParams()

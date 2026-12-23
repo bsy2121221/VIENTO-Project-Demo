@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { SITE_NAME, absoluteUrl, breadcrumbJsonLd, useSeo } from '@/lib/seo'
 import { BadgeCheck, CheckCircle2, ChevronRight, Info, PackageX, RotateCcw, ShoppingCart, Store, Truck, Wallet, Zap } from 'lucide-react'
 import type { ProductCardItem, ProductDetail, ProductVariant } from '@/types/catalog'
 import ProductCard, { useAddToCart } from '@/components/product/ProductCard'
@@ -88,6 +89,26 @@ export default function ProductDetailPage() {
     return [...product.images].sort((a, b) => Number(colourIds.has(b.attributeValueId ?? -1)) - Number(colourIds.has(a.attributeValueId ?? -1)))
   }, [product, variant])
   useEffect(() => setActiveImage(0), [variant?.id])
+
+  // Phase 8 SEO: title/description/canonical + schema.org Product and BreadcrumbList for Google rich results.
+  useSeo(
+    loading
+      ? null
+      : !product
+        ? { title: 'Product not found', noindex: true }
+        : {
+            title: product.name,
+            description: product.shortDescription || product.description || `Buy ${product.name} online at ${SITE_NAME}.`,
+            canonicalPath: `/products/${product.slug}`,
+            image: product.images[0]?.url,
+            type: 'product',
+            jsonLd: [productJsonLd(product), breadcrumbJsonLd([
+              { name: 'Home', path: '/' },
+              ...product.breadcrumb.map((c) => ({ name: c.name, path: `/collections/${c.slug}` })),
+              { name: product.name, path: `/products/${product.slug}` },
+            ])],
+          },
+  )
 
   if (loading) return <PageLoader label="Loading product…" />
   if (error && !error.notFound) return <ErrorState message={error.message} onRetry={() => setAttempt((a) => a + 1)} />
@@ -403,4 +424,40 @@ export default function ProductDetailPage() {
       )}
     </div>
   )
+}
+
+/** schema.org Product with one Offer per variant (AggregateOffer when prices differ). */
+function productJsonLd(product: ProductDetail) {
+  const url = absoluteUrl(`/products/${product.slug}`)
+  const variants = product.variants.length ? product.variants : []
+  const prices = variants.map((v) => v.sellingPrice).filter((p) => p > 0)
+  const anyInStock = variants.some((v) => v.inStock)
+  const availability = anyInStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'
+  const low = prices.length ? Math.min(...prices) : product.price
+  const high = prices.length ? Math.max(...prices) : product.price
+
+  const offers =
+    low === undefined
+      ? undefined
+      : low === high
+        ? { '@type': 'Offer', url, priceCurrency: 'INR', price: low, availability, itemCondition: 'https://schema.org/NewCondition', seller: { '@type': 'Organization', name: product.seller.name } }
+        : { '@type': 'AggregateOffer', url, priceCurrency: 'INR', lowPrice: low, highPrice: high, offerCount: prices.length, availability }
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    description: product.shortDescription || product.description || undefined,
+    sku: product.variants[0]?.sku ?? product.productCode,
+    mpn: product.productCode,
+    image: product.images.slice(0, 6).map((i) => absoluteUrl(i.url)),
+    brand: product.brandName ? { '@type': 'Brand', name: product.brandName } : undefined,
+    category: product.categoryName,
+    url,
+    offers,
+    aggregateRating:
+      product.ratingCount > 0
+        ? { '@type': 'AggregateRating', ratingValue: Number(product.avgRating.toFixed(1)), reviewCount: product.ratingCount }
+        : undefined,
+  }
 }
