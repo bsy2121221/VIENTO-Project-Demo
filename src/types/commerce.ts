@@ -81,6 +81,10 @@ export interface CartTotals {
   savings: number
   addForFreeShipping?: number
   sellerCount: number
+  /** Buyers pay no delivery charge (sellers include shipping in the item price). */
+  isFreeDelivery?: boolean
+  /** COD fee per seller shipment, charged at checkout only for cash on delivery. */
+  codFeePerSeller?: number
 }
 
 export interface AppliedCoupon {
@@ -153,6 +157,8 @@ export interface CheckoutSeller {
   shipping: number
   shippingWaived: number
   total: number
+  /** COD fee of this seller's shipment (only charged for cash on delivery). */
+  codFee?: number
 }
 
 export interface CouponEvaluation {
@@ -179,6 +185,10 @@ export interface CheckoutSession {
   tax: number
   total: number
   codFee: number
+  /** codFee = codFeePerSeller × codSellerCount (each seller's parcel is a separate COD shipment). */
+  codFeePerSeller?: number
+  codSellerCount?: number
+  isFreeDelivery?: boolean
   codTotal: number
   isCodAvailable: boolean
   codUnavailableReason?: string
@@ -336,6 +346,10 @@ export interface SellerOrder {
   acceptBy?: string
   parcel?: Parcel
   codAmount?: number
+  /** COD fee of this seller's shipment (each seller's parcel has its own fee). */
+  codFee?: number
+  /** Courier charges of this parcel, all charged to the seller (seller and admin views only). */
+  shippingCosts?: SellerOrderShippingCosts
   shipments: Shipment[]
   invoice?: DocumentRef
   creditNotes: DocumentRef[]
@@ -472,3 +486,16 @@ export interface CouponListParams {
 }
 
 export type WishlistCard = ProductCardItem
+
+/** What VIENTO pays the courier for one seller's parcel (forward, RTO, return pickups), per seller order. */
+export interface SellerOrderShippingCosts {
+  estimatedForward?: number
+  actualForward?: number
+  rto?: number
+  reverseTotal: number
+  buyerReturnShare: number
+  sellerReturnShare: number
+  courierName?: string
+  /** Forward (actual, else estimate) + RTO + the seller's share of return pickups. */
+  chargedToSeller: number
+}

@@ -65,7 +65,7 @@ export function MyReturnsPage() {
                     <ReturnStatusBadge status={r.status} />
                   </div>
                 </div>
-                {r.type === 'return' && <p className="font-display text-lg font-extrabold text-navy-900">{formatPrice2(r.refundAmount)}</p>}
+                {r.type === 'return' && <p className="font-display text-lg font-extrabold text-navy-900">{formatPrice2(r.netRefundAmount ?? r.refundAmount)}</p>}
                 <ArrowRight className="h-5 w-5 text-slate-400" aria-hidden />
               </Link>
             </li>

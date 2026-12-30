@@ -2,6 +2,7 @@
 
 export type CommissionScope = 'default' | 'category' | 'seller'
 export type LedgerEntryType = 'sale' | 'refund' | 'commission' | 'commissionGst' | 'tcs' | 'shippingFee' | 'adjustment' | 'payout'
+  | 'forwardShipping' | 'rtoShipping' | 'returnShipping'
 export type SettlementStatus = 'pending' | 'paid' | 'cancelled'
 
 export const LEDGER_TYPE_LABELS: Record<LedgerEntryType, string> = {
@@ -13,6 +14,9 @@ export const LEDGER_TYPE_LABELS: Record<LedgerEntryType, string> = {
   shippingFee: 'Shipping',
   adjustment: 'Adjustment',
   payout: 'Payout',
+  forwardShipping: 'Shipping charge',
+  rtoShipping: 'RTO charge',
+  returnShipping: 'Return shipping (your share)',
 }
 
 export const SETTLEMENT_STATUS_LABELS: Record<SettlementStatus, string> = { pending: 'Pending', paid: 'Paid', cancelled: 'Cancelled' }
@@ -104,8 +108,30 @@ export interface Posting {
   tcsPercent: number
   shippingCredit: number
   netAmount: number
+  /** COD fee the buyer paid for this parcel (kept by VIENTO, not part of the payout). */
+  codFeeAmount?: number
+  /** Courier charge of this seller's parcel (100% charged to the seller). */
+  forwardShippingDeduction?: number
+  /** RTO charge when the parcel was not delivered. */
+  rtoShippingDeduction?: number
+  /** Seller's share of return pickup charges. */
+  returnShippingDeduction?: number
+  /** Not delivered (RTO): no sale and no commission, only shipping charges. */
+  isRto?: boolean
   lines: PostingLine[]
   postedAt: string
+}
+
+/** Admin: marketplace commercial settings (finance.MarketplaceConfig). */
+export interface MarketplaceSettings {
+  commissionPercent: number
+  codFeeAmount: number
+  customerReturnShippingSharePercent: number
+  sellerReturnShippingSharePercent: number
+  freeDeliveryForCustomers: boolean
+  rtoChargePercentOfForward: number
+  updatedAt?: string
+  rowVersion?: string
 }
 
 export interface PostingParams {

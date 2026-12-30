@@ -38,6 +38,7 @@ import {
   type LedgerEntry,
   type LedgerEntryType,
   type LedgerParams,
+  type MarketplaceSettings,
   type Posting,
   type PostingParams,
   type SaveCommissionRule,
@@ -120,6 +121,7 @@ function usePaged<T, P>(fetch: (p: P) => Promise<PagedResult<T>>, initial: P) {
 const TABS = [
   { key: 'overview', label: 'Overview' },
   { key: 'commission', label: 'Commission' },
+  { key: 'marketplace', label: 'Marketplace rules' },
   { key: 'ledger', label: 'Ledger' },
   { key: 'postings', label: 'Posted orders' },
   { key: 'statement', label: 'Statements' },
@@ -156,6 +158,7 @@ export function FinanceAdminPage() {
       </div>
       {tab === 'overview' && <OverviewTab />}
       {tab === 'commission' && <CommissionTab />}
+      {tab === 'marketplace' && <MarketplaceTab />}
       {tab === 'ledger' && <LedgerTab />}
       {tab === 'postings' && <PostingsTab />}
       {tab === 'statement' && <StatementTab />}
@@ -1171,5 +1174,102 @@ export function SettlementDetailAdminPage() {
         </div>
       </Modal>
     </>
+  )
+}
+
+// ---------------------------------------------------------------- Marketplace rules (finance.MarketplaceConfig)
+
+/**
+ * The commercial rules applied per seller order: commission, the COD fee per seller shipment, the buyer / seller split
+ * of return pickup charges, free delivery for buyers and the RTO charge fallback. Changes apply to new checkouts and to
+ * seller orders posted from then on.
+ */
+function MarketplaceTab() {
+  const toast = useToast()
+  const canPay = useCanPay()
+  const [form, setForm] = useState<MarketplaceSettings | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    setError(null)
+    try {
+      setForm(await adminFinanceService.marketplace())
+    } catch (e) {
+      setError(errorMessage(e, 'Could not load the marketplace rules.'))
+    }
+  }, [])
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  if (error) return <ErrorState message={error} onRetry={load} />
+  if (!form) return <PageLoader />
+
+  const set = (patch: Partial<MarketplaceSettings>) => setForm((f) => (f ? { ...f, ...patch } : f))
+  const sharesOk = form.customerReturnShippingSharePercent + form.sellerReturnShippingSharePercent === 100
+
+  const save = async () => {
+    setBusy(true)
+    try {
+      setForm(await adminFinanceService.saveMarketplace(form))
+      toast.success('Marketplace rules saved', 'New checkouts and postings use them within a minute.')
+    } catch (e) {
+      toast.error('Not saved', errorMessage(e, 'Please try again.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const numberInput = (id: string, value: number, onChange: (v: number) => void, step = '0.01') => (
+    <input id={id} type="number" min={0} step={step} className="input" value={value} disabled={!canPay}
+      onChange={(e) => onChange(Number(e.target.value))} />
+  )
+
+  return (
+    <div className="card max-w-3xl space-y-5 p-6 text-sm">
+      <p className="text-slate-600">
+        Every rule applies per seller order: when a buyer orders from 2 sellers, each seller's parcel ships on its own and carries its own COD fee,
+        shipping, commission, RTO and return charges.
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Commission (% of the seller's item value)" htmlFor="mk-commission">
+          {numberInput('mk-commission', form.commissionPercent, (v) => set({ commissionPercent: v }))}
+        </Field>
+        <Field label="COD fee per seller shipment (₹)" htmlFor="mk-cod">
+          {numberInput('mk-cod', form.codFeeAmount, (v) => set({ codFeeAmount: v }))}
+        </Field>
+        <Field label="Return pickup paid by the buyer (%)" htmlFor="mk-buyer">
+          {numberInput('mk-buyer', form.customerReturnShippingSharePercent, (v) =>
+            set({ customerReturnShippingSharePercent: v, sellerReturnShippingSharePercent: Math.max(0, 100 - v) }))}
+        </Field>
+        <Field label="Return pickup paid by the seller (%)" htmlFor="mk-seller">
+          {numberInput('mk-seller', form.sellerReturnShippingSharePercent, (v) =>
+            set({ sellerReturnShippingSharePercent: v, customerReturnShippingSharePercent: Math.max(0, 100 - v) }))}
+        </Field>
+        <Field label="RTO charge when the courier gives none (% of forward)" htmlFor="mk-rto">
+          {numberInput('mk-rto', form.rtoChargePercentOfForward, (v) => set({ rtoChargePercentOfForward: v }))}
+        </Field>
+        <label className="flex items-center gap-2 self-end pb-2">
+          <input type="checkbox" className="h-4 w-4 accent-navy-900" checked={form.freeDeliveryForCustomers} disabled={!canPay}
+            onChange={(e) => set({ freeDeliveryForCustomers: e.target.checked })} />
+          Free delivery for buyers (sellers include shipping in the price)
+        </label>
+      </div>
+      <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+        Example: a cash on delivery order from 2 sellers pays {money(form.codFeeAmount)} × 2 = {money(form.codFeeAmount * 2)} COD fee. A delivered parcel
+        pays {pct(form.commissionPercent)} commission plus 100% of its courier charge; an RTO parcel pays 0% commission and 100% of its forward + RTO
+        charges; a return pickup is split {pct(form.customerReturnShippingSharePercent)} buyer / {pct(form.sellerReturnShippingSharePercent)} seller.
+      </p>
+      {!sharesOk && <p className="text-xs text-red-700">The buyer and seller shares must add up to 100%.</p>}
+      {form.updatedAt && <p className="text-xs text-slate-500">Last changed {formatDateTime(form.updatedAt)}</p>}
+      {canPay ? (
+        <button className="btn btn-primary" disabled={busy || !sharesOk} onClick={save}>
+          {busy ? <Spinner /> : null} Save rules
+        </button>
+      ) : (
+        <p className="text-xs text-slate-500">Only users with the finance.payout permission can change these rules.</p>
+      )}
+    </div>
   )
 }

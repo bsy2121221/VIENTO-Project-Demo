@@ -229,7 +229,10 @@ export default function CheckoutPage() {
                   <div key={g.seller.id} className="rounded-xl border border-slate-200">
                     <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5 text-xs">
                       <span className="font-semibold text-navy-900">Sold by {g.seller.name}</span>
-                      <span className="text-slate-500">Delivery {g.shipping === 0 ? (g.shippingWaived > 0 ? 'free (coupon)' : 'free') : formatPrice2(g.shipping)}</span>
+                      <span className="text-slate-500">
+                        {g.shipping === 0 ? <span className="font-semibold text-emerald-700">Free Delivery</span> : `Delivery ${formatPrice2(g.shipping)}`}
+                        {method === 'cod' && (g.codFee ?? 0) > 0 && ` · COD fee ${formatPrice2(g.codFee ?? 0)}`}
+                      </span>
                     </div>
                     <ul className="divide-y divide-slate-100">
                       {g.items.map((l) => (
@@ -283,7 +286,11 @@ export default function CheckoutPage() {
                   <span>
                     <span className="block font-semibold text-navy-900">Cash on delivery · {formatPrice2(session.codTotal)}</span>
                     <span className="block text-sm text-slate-500">
-                      {session.isCodAvailable ? `Includes a ${formatPrice2(session.codFee)} cash handling fee.` : session.codUnavailableReason}
+                      {session.isCodAvailable
+                        ? (session.codSellerCount ?? 1) > 1
+                          ? `Includes a COD fee of ${formatPrice2(session.codFeePerSeller ?? 0)} × ${session.codSellerCount} sellers = ${formatPrice2(session.codFee)} (each seller ships separately).`
+                          : `Includes a ${formatPrice2(session.codFee)} cash on delivery fee.`
+                        : session.codUnavailableReason}
                     </span>
                   </span>
                 </label>
@@ -299,6 +306,8 @@ export default function CheckoutPage() {
               <TotalsSummary
                 totals={{ mrpTotal: session.mrpTotal, itemsTotal: session.itemsTotal, discount: session.discount, shipping: session.shipping, shippingDiscount: session.shippingDiscount, tax: session.tax, total: session.total }}
                 codFee={method === 'cod' ? session.codFee : undefined}
+                codPerSeller={session.codFeePerSeller}
+                codSellers={session.codSellerCount}
               />
               {countdown && (
                 <p className={cn('flex items-center gap-2 rounded-lg px-3 py-2 text-xs', expired ? 'bg-red-50 text-red-700' : 'bg-slate-50 text-slate-600')}>

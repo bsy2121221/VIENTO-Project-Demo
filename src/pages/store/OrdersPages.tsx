@@ -13,7 +13,7 @@ import {
   ShipmentTracking,
 } from '@/components/orders/FulfilmentUi'
 import { CANCELLED_BY_LABELS, reasonLabel } from '@/types/fulfilment'
-import type { SellerOrder } from '@/types/commerce'
+import type { SellerOrder, SellerOrderShippingCosts } from '@/types/commerce'
 import { Breadcrumbs, EmptyState, ErrorState, OrderStatusBadge, PageLoader, PaymentBadge, ProductImage } from '@/components/ui'
 import { myOrdersService } from '@/services/commerceService'
 import type { OrderDetail, OrderListItem } from '@/types/commerce'
@@ -231,6 +231,7 @@ export function OrderDetailView({ order, audience, onChanged }: { order: OrderDe
                   Discount funded by VIENTO {formatPrice2(so.platformDiscount ?? 0)} · by seller {formatPrice2(so.sellerDiscount ?? 0)}
                 </p>
               ) : null}
+              {audience !== 'buyer' && so.shippingCosts && <ShippingCostsLine costs={so.shippingCosts} />}
             </div>
           ))}
         </section>
@@ -253,12 +254,22 @@ export function OrderDetailView({ order, audience, onChanged }: { order: OrderDe
               )}
               <div className="flex justify-between">
                 <span className="text-slate-600">Delivery</span>
-                <span>{order.shipping === 0 ? 'Free' : formatPrice2(order.shipping)}</span>
+                <span className={order.shipping === 0 ? 'font-semibold text-emerald-700' : undefined}>{order.shipping === 0 ? 'Free Delivery' : formatPrice2(order.shipping)}</span>
               </div>
               {order.codFee > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-slate-600">COD fee</span>
-                  <span>{formatPrice2(order.codFee)}</span>
+                <div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">COD fee</span>
+                    <span>{formatPrice2(order.codFee)}</span>
+                  </div>
+                  {(() => {
+                    const fees = order.sellerOrders.map((s) => s.codFee ?? 0).filter((x) => x > 0)
+                    return fees.length > 1 && fees.every((x) => x === fees[0]) ? (
+                      <p className="text-right text-xs text-slate-500">
+                        {formatPrice2(fees[0])} × {fees.length} seller shipments
+                      </p>
+                    ) : null
+                  })()}
                 </div>
               )}
               <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-navy-900">
@@ -407,5 +418,22 @@ export function OrderTrackingPage() {
       </div>
       <OrderDetailView order={order} audience="buyer" onChanged={() => void load()} />
     </div>
+  )
+}
+
+/** Seller / admin: what the courier costs for this seller's parcel. Every amount is charged to this seller. */
+function ShippingCostsLine({ costs }: { costs: SellerOrderShippingCosts }) {
+  const forward = costs.actualForward ?? costs.estimatedForward
+  if (forward === undefined && costs.rto === undefined && costs.reverseTotal === 0) return null
+  const parts: string[] = []
+  if (forward !== undefined) parts.push(`Shipping ${formatPrice2(forward)}${costs.actualForward === undefined ? ' (estimate)' : ''}`)
+  if (costs.rto !== undefined) parts.push(`RTO ${formatPrice2(costs.rto)}`)
+  if (costs.reverseTotal > 0)
+    parts.push(`Return pickup ${formatPrice2(costs.reverseTotal)}: your share ${formatPrice2(costs.sellerReturnShare)}, buyer ${formatPrice2(costs.buyerReturnShare)}`)
+  return (
+    <p className="border-t border-slate-100 px-5 py-2 text-xs text-slate-500">
+      Courier charges{costs.courierName ? ` (${costs.courierName})` : ''}: {parts.join(' · ')} ·{' '}
+      <span className="font-semibold text-navy-900">charged to seller {formatPrice2(costs.chargedToSeller)}</span>
+    </p>
   )
 }

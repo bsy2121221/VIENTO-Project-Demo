@@ -196,6 +196,10 @@ export interface ReturnListItem {
   status: ReturnStatus
   refundMethod?: RefundMethod
   refundAmount: number
+  /** Buyer's share of the return pickup charge, taken off the refund. */
+  returnShippingDeduction?: number
+  /** What the buyer gets back: refundAmount - returnShippingDeduction. */
+  netRefundAmount?: number
   requestedAt: string
   closedAt?: string
   itemCount: number
@@ -220,7 +224,18 @@ export interface ReturnDetail {
   comment?: string
   status: ReturnStatus
   refundMethod?: RefundMethod
+  /** Value of the returned items. */
   refundAmount: number
+  /** Return pickup charge of this seller's parcel (absent until the courier pickup is booked). */
+  reverseShippingCost?: number
+  /** Buyer's share of the pickup charge, taken off the refund. */
+  returnShippingDeduction?: number
+  /** Seller's share of the pickup charge (seller and admin views only). */
+  sellerReturnShippingDeduction?: number
+  customerReturnShippingSharePercent?: number
+  sellerReturnShippingSharePercent?: number
+  /** What the buyer gets back: refundAmount - returnShippingDeduction. */
+  netRefundAmount?: number
   sellerNote?: string
   bankAccountLast4?: string
   bankIfsc?: string

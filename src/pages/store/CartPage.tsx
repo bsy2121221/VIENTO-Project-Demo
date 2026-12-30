@@ -13,10 +13,15 @@ import { cn, formatPrice } from '@/lib/format'
 export function TotalsSummary({
   totals,
   codFee,
+  codPerSeller,
+  codSellers,
   children,
 }: {
   totals: Pick<CartTotals, 'mrpTotal' | 'itemsTotal' | 'discount' | 'shipping' | 'shippingDiscount' | 'tax' | 'total'>
   codFee?: number
+  /** COD fee per seller shipment and the number of sellers, to show "₹35 × 2 sellers". */
+  codPerSeller?: number
+  codSellers?: number
   children?: React.ReactNode
 }) {
   const mrpSavings = totals.mrpTotal - totals.itemsTotal
@@ -28,9 +33,20 @@ export function TotalsSummary({
       {totals.discount > 0 && <Row label="Coupon discount" value={`− ${formatPrice2(totals.discount)}`} accent />}
       <Row
         label="Delivery"
-        value={totals.shipping === 0 ? (totals.shippingDiscount > 0 ? `Free (saved ${formatPrice2(totals.shippingDiscount)})` : 'Free') : formatPrice2(totals.shipping)}
+        value={totals.shipping === 0 ? (totals.shippingDiscount > 0 ? `Free Delivery (saved ${formatPrice2(totals.shippingDiscount)})` : 'Free Delivery') : formatPrice2(totals.shipping)}
+        accent={totals.shipping === 0}
       />
-      {codFee !== undefined && codFee > 0 && <Row label="Cash on delivery fee" value={formatPrice2(codFee)} />}
+      {codFee !== undefined && codFee > 0 && (
+        <div>
+          <Row label="Cash on delivery fee" value={formatPrice2(codFee)} />
+          {codPerSeller !== undefined && codSellers !== undefined && codSellers > 0 && (
+            <p className="mt-0.5 text-right text-xs text-slate-500">
+              {formatPrice2(codPerSeller)} × {codSellers} seller{codSellers === 1 ? '' : 's'} = {formatPrice2(codPerSeller * codSellers)}
+              {codSellers > 1 && ' (each seller ships separately)'}
+            </p>
+          )}
+        </div>
+      )}
       {children}
       <div className="flex items-baseline justify-between border-t border-slate-200 pt-4">
         <span className="font-semibold text-navy-900">Total</span>
@@ -268,7 +284,7 @@ export default function CartPage() {
             </div>
             <CouponBox />
             <TotalsSummary totals={data!.totals}>
-              {data!.totals.addForFreeShipping !== undefined && data!.totals.addForFreeShipping > 0 && (
+              {!data!.totals.isFreeDelivery && data!.totals.addForFreeShipping !== undefined && data!.totals.addForFreeShipping > 0 && (
                 <p className="rounded-lg bg-navy-50 px-3 py-2 text-xs text-navy-700">Add {formatPrice2(data!.totals.addForFreeShipping)} more for free delivery.</p>
               )}
             </TotalsSummary>
@@ -277,7 +293,10 @@ export default function CartPage() {
               {user ? 'Proceed to Checkout' : 'Sign in to Checkout'} <ArrowRight className="h-4 w-4" aria-hidden />
             </button>
             <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
-              <ShieldCheck className="h-4 w-4" aria-hidden /> Delivery and cash on delivery are confirmed for your address at checkout.
+              <ShieldCheck className="h-4 w-4" aria-hidden />{' '}
+              {data!.totals.isFreeDelivery
+                ? `Free delivery on every order. Cash on delivery adds ${formatPrice2(data!.totals.codFeePerSeller ?? 0)} per seller shipment.`
+                : 'Delivery and cash on delivery are confirmed for your address at checkout.'}
             </p>
           </aside>
         </div>

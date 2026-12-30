@@ -28,6 +28,7 @@ import type {
   Statement,
   TopProduct,
   TopSeller,
+  MarketplaceSettings,
 } from '@/types/finance'
 
 /** Saves a downloaded Blob under the given file name. */
@@ -71,6 +72,9 @@ export const sellerFinanceService = {
 /** Admin finance (finance.view to read, finance.payout to change money). */
 export const adminFinanceService = {
   overview: () => apiClient.get<FinanceOverview>('/admin/finance/overview'),
+
+  marketplace: () => apiClient.get<MarketplaceSettings>('/admin/finance/marketplace-config'),
+  saveMarketplace: (body: MarketplaceSettings) => apiClient.put<MarketplaceSettings>('/admin/finance/marketplace-config', body),
 
   rules: (params: { scope?: CommissionScope; sellerId?: number; categoryId?: number } = {}) =>
     apiClient.get<CommissionRule[]>('/admin/finance/commission-rules', { query: { ...params } }),

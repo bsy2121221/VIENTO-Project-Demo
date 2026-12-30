@@ -479,6 +479,13 @@ export function ReturnRequestDialog({
         </div>
       </div>
 
+      {type === 'return' && chosen.length > 0 && (
+        <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          Items worth {formatPrice2(refund)} from {sellerOrder.seller.name}. Your share of the return pickup charge for this seller's parcel (normally 50%) is deducted
+          from your refund; the seller pays the rest. You will see the exact amount once the pickup is booked.
+        </p>
+      )}
+
       {type === 'return' && cod && (
         <div className="mt-4 rounded-xl bg-slate-50 p-4">
           <p className="text-sm font-semibold">Refund to your bank account</p>
@@ -922,7 +929,8 @@ export function ReturnDetailView({ ret, scope, onChanged }: { ret: ReturnDetail;
           <h2 className="font-bold">{ret.type === 'return' ? 'Refund' : 'Exchange'}</h2>
           {ret.type === 'return' ? (
             <>
-              <p className="mt-2 text-2xl font-extrabold text-navy-900">{formatPrice2(ret.refundAmount)}</p>
+              <p className="mt-2 text-2xl font-extrabold text-navy-900">{formatPrice2(ret.netRefundAmount ?? ret.refundAmount)}</p>
+              <ReturnShippingBreakdown ret={ret} />
               <p className="text-xs text-slate-500">
                 {ret.refundMethod ? REFUND_METHOD_LABELS[ret.refundMethod] : ''}
                 {ret.bankAccountLast4 && ` · a/c ••${ret.bankAccountLast4} (${ret.bankIfsc})`}
@@ -1055,5 +1063,47 @@ export function Timeline({ rows }: { rows: Array<[string, string | undefined]> }
         ))}
       </ul>
     </div>
+  )
+}
+
+/**
+ * Refund summary of a return: item value, the buyer's share of this seller's return pickup charge, and what is paid
+ * back. Sellers and admins also see the seller's share (charged to the seller ledger).
+ */
+function ReturnShippingBreakdown({ ret }: { ret: ReturnDetail }) {
+  const deduction = ret.returnShippingDeduction ?? 0
+  const sellerShare = ret.sellerReturnShippingDeduction
+  if (ret.reverseShippingCost === undefined || ret.reverseShippingCost === null) {
+    return ret.customerReturnShippingSharePercent ? (
+      <p className="mt-1 text-xs text-slate-500">
+        {ret.customerReturnShippingSharePercent}% of the return pickup charge is deducted from the refund once the pickup is booked.
+      </p>
+    ) : null
+  }
+  return (
+    <dl className="mt-3 space-y-1 rounded-lg bg-slate-50 p-3 text-xs">
+      <div className="flex justify-between">
+        <dt className="text-slate-600">Items returned</dt>
+        <dd>{formatPrice2(ret.refundAmount)}</dd>
+      </div>
+      <div className="flex justify-between">
+        <dt className="text-slate-600">Return pickup charge</dt>
+        <dd>{formatPrice2(ret.reverseShippingCost)}</dd>
+      </div>
+      <div className="flex justify-between text-red-700">
+        <dt>Your share ({ret.customerReturnShippingSharePercent ?? 50}%)</dt>
+        <dd>−{formatPrice2(deduction)}</dd>
+      </div>
+      {sellerShare !== undefined && sellerShare !== null && (
+        <div className="flex justify-between text-slate-600">
+          <dt>Seller share ({ret.sellerReturnShippingSharePercent ?? 50}%, charged to the seller)</dt>
+          <dd>{formatPrice2(sellerShare)}</dd>
+        </div>
+      )}
+      <div className="flex justify-between border-t border-slate-200 pt-1 font-semibold text-navy-900">
+        <dt>Refund</dt>
+        <dd>{formatPrice2(ret.netRefundAmount ?? ret.refundAmount - deduction)}</dd>
+      </div>
+    </dl>
   )
 }

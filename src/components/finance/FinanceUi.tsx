@@ -367,8 +367,9 @@ export function PostingsTable({ items, showSeller = false }: { items: Posting[];
                     <span>
                       <span className="block font-mono font-semibold text-navy-900">{p.subOrderNumber}</span>
                       <span className="block text-xs text-slate-500">
-                        {p.deliveredAt ? `Delivered ${formatDate(p.deliveredAt)}` : ''} · posted {formatDate(p.postedAt)}
+                        {p.isRto ? (p.deliveredAt ? `RTO ${formatDate(p.deliveredAt)}` : 'RTO') : p.deliveredAt ? `Delivered ${formatDate(p.deliveredAt)}` : ''} · posted {formatDate(p.postedAt)}
                       </span>
+                      {p.isRto && <span className="mt-0.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">Not delivered (RTO): 0% commission</span>}
                     </span>
                   </button>
                 </td>
@@ -377,7 +378,7 @@ export function PostingsTable({ items, showSeller = false }: { items: Posting[];
                 <td className="px-4 py-2.5 text-right tabular-nums">{p.refundAmount ? `−${money(p.refundAmount)}` : '-'}</td>
                 <td className="px-4 py-2.5 text-right tabular-nums">−{money(p.commission + p.commissionGst)}</td>
                 <td className="px-4 py-2.5 text-right tabular-nums">−{money(p.tcs)}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums">{p.shippingCredit ? money(p.shippingCredit) : '-'}</td>
+                <td className="px-4 py-2.5 text-right tabular-nums" title={shippingTitle(p)}>{shippingCell(p)}</td>
                 <td className="px-4 py-2.5 text-right">
                   <Amount value={p.netAmount} />
                 </td>
@@ -418,6 +419,7 @@ export function PostingsTable({ items, showSeller = false }: { items: Posting[];
                         ))}
                       </tbody>
                     </table>
+                    <ShippingBreakdown p={p} />
                     <p className="mt-2 text-xs text-slate-500">
                       TCS {pct(p.tcsPercent)} of the taxable value {money(p.taxableValue)}. The sale value includes any VIENTO-funded coupon, which VIENTO pays you.
                     </p>
@@ -538,3 +540,49 @@ export function DownloadButton({ label, fileName, get, className }: { label: str
   )
 }
 
+
+/** Net shipping for a posted seller order: delivery credit (self-ship) minus this parcel's courier charges. */
+function shippingNet(p: Posting) {
+  return (p.shippingCredit ?? 0) - (p.forwardShippingDeduction ?? 0) - (p.rtoShippingDeduction ?? 0) - (p.returnShippingDeduction ?? 0)
+}
+
+function shippingCell(p: Posting) {
+  const net = shippingNet(p)
+  if (net === 0) return '-'
+  return net > 0 ? money(net) : `−${money(-net)}`
+}
+
+function shippingTitle(p: Posting) {
+  const parts: string[] = []
+  if (p.forwardShippingDeduction) parts.push(`Courier charge ${money(p.forwardShippingDeduction)}`)
+  if (p.rtoShippingDeduction) parts.push(`RTO charge ${money(p.rtoShippingDeduction)}`)
+  if (p.returnShippingDeduction) parts.push(`Your share of return pickup ${money(p.returnShippingDeduction)}`)
+  if (p.shippingCredit) parts.push(`Delivery fee credit ${money(p.shippingCredit)}`)
+  return parts.join(' · ') || undefined
+}
+
+/** Per-seller-order shipping deductions, shown under the line breakdown. */
+function ShippingBreakdown({ p }: { p: Posting }) {
+  const rows: Array<[string, number]> = []
+  if (p.forwardShippingDeduction) rows.push(['Courier charge for this parcel (100%)', -p.forwardShippingDeduction])
+  if (p.rtoShippingDeduction) rows.push(['RTO charge, parcel returned to you (100%)', -p.rtoShippingDeduction])
+  if (p.returnShippingDeduction) rows.push(['Your share of the return pickup charge (the buyer paid the other share)', -p.returnShippingDeduction])
+  if (p.shippingCredit) rows.push(['Delivery fee credit (self-shipped)', p.shippingCredit])
+  if (rows.length === 0 && !p.codFeeAmount) return null
+  return (
+    <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-xs">
+      <p className="font-semibold text-navy-900">Shipping for {p.subOrderNumber}</p>
+      <dl className="mt-1 space-y-0.5">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-4">
+            <dt className="text-slate-600">{label}</dt>
+            <dd className="tabular-nums">{value < 0 ? `−${money(-value)}` : money(value)}</dd>
+          </div>
+        ))}
+      </dl>
+      {p.codFeeAmount ? (
+        <p className="mt-1 text-slate-500">The buyer's cash on delivery fee for this parcel ({money(p.codFeeAmount)}) is kept by VIENTO and is not part of your payout.</p>
+      ) : null}
+    </div>
+  )
+}
