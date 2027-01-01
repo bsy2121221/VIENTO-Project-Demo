@@ -534,12 +534,14 @@ export function FulfilmentActions({ scope, sellerOrder, onChanged }: { scope: 's
   const api = fulfilmentService(scope)
   const sub = sellerOrder.subOrderNumber
   const [setup, setSetup] = useState<ShippingSetup | null>(null)
+  const [pickupFrom, setPickupFrom] = useState<{ nickname?: string; bookingNickname: string; status?: string } | null>(null)
   const [dialog, setDialog] = useState<null | 'pack' | 'selfShip' | 'cancel'>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const forward = sellerOrder.shipments.find((s) => s.direction === 'forward' && s.status !== 'cancelled')
 
   useEffect(() => {
     api.setup().then(setSetup).catch(() => undefined)
+    if (scope === 'seller') api.pickupLocation().then(setPickupFrom).catch(() => undefined)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope])
 
@@ -614,6 +616,12 @@ export function FulfilmentActions({ scope, sellerOrder, onChanged }: { scope: 's
         )}
       </div>
       {sellerOrder.allowedActions.length === 0 && !forward && <p className="text-xs text-slate-500">No action needed.</p>}
+      {pickupFrom && setup?.aggregatorAvailable && sellerOrder.allowedActions.includes('createShipment') && (
+        <p className="mt-2 text-xs text-slate-500">
+          Courier collects from pickup location <span className="font-mono">{pickupFrom.bookingNickname}</span>
+          {pickupFrom.nickname && pickupFrom.nickname !== pickupFrom.bookingNickname ? ' (yours is being registered)' : ''}.
+        </p>
+      )}
 
       <PackDialog open={dialog === 'pack'} busy={busy === 'pack'} onClose={() => setDialog(null)} onSubmit={(p) => void run('pack', () => api.pack(sub, p), 'Marked packed')} />
       <ShipDialog

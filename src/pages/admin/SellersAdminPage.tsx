@@ -9,7 +9,7 @@ import { isApiError } from '@/lib/apiError'
 import type { PagedResult } from '@/lib/apiClient'
 import { cn, formatDate, formatDateTime } from '@/lib/format'
 import { StatusPill } from '@/pages/seller/SellerOnboardingPage'
-import { adminSellerService as api, type SellerListItem, type SellerReviewAction } from '@/services/adminSellerService'
+import { PICKUP_STATUS_TEXT, adminSellerService as api, type SellerListItem, type SellerPickupLocation, type SellerReviewAction } from '@/services/adminSellerService'
 import { BUSINESS_TYPES, DOCUMENT_TYPES, SELLER_STATUS_TEXT, openBlob, type SellerApplication, type SellerStatus } from '@/services/sellerOnboardingService'
 
 /* ======================================================================
@@ -326,6 +326,7 @@ function SellerReviewModal({ id, onClose, onChanged }: { id: number; onClose: ()
             {row('Business', app.business && `${app.business.legalName} (${BUSINESS_TYPES.find((t) => t.value === app.business!.businessType)?.label})`)}
             {row('GSTIN / PAN', app.business && <span className="font-mono">{app.business.gstin ?? `Enrolment ${app.business.enrolmentId}`} · {app.business.pan}</span>)}
             {row('Pickup address', addr(app.pickupAddress))}
+            {(app.status === 'approved' || app.status === 'suspended') && row('Courier pickup', <PickupLocationInfo sellerId={id} refreshKey={app.rowVersion} />)}
             {row('Return address', app.returnSameAsPickup ? (app.pickupAddress ? 'Same as pickup' : undefined) : addr(app.returnAddress))}
             {row('Bank', app.bank && <span>{app.bank.holderName} · <span className="font-mono">{app.bank.accountNumberMasked}</span> · {app.bank.ifsc}{app.bank.bankName ? ` · ${app.bank.bankName}` : ''} ({app.bank.accountType})</span>)}
           </dl>
@@ -426,5 +427,59 @@ function SellerReviewModal({ id, onClose, onChanged }: { id: number; onClose: ()
         </>
       )}
     </Modal>
+  )
+}
+
+/** The seller's own courier pickup location (Shiprocket nickname) with its sync status and a retry button. */
+function PickupLocationInfo({ sellerId, refreshKey }: { sellerId: number; refreshKey?: string }) {
+  const toast = useToast()
+  const [pickup, setPickup] = useState<SellerPickupLocation | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    api.pickupLocation(sellerId).then(setPickup).catch((e) => setError(message(e, 'Could not load the pickup location.')))
+  }, [sellerId, refreshKey])
+
+  const sync = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const next = await api.syncPickupLocation(sellerId)
+      setPickup(next)
+      if (next.status === 'synced' || next.status === 'simulated') toast.success('Pickup location registered', next.nickname ?? '')
+      else setError(next.lastError ?? 'Not registered yet.')
+    } catch (e) {
+      setError(message(e, 'Could not sync the pickup location.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!pickup) return error ? <span className="text-red-700">{error}</span> : <Spinner className="h-4 w-4" />
+  if (pickup.isOfficialStore) return <span>Platform location <span className="font-mono">{pickup.bookingNickname}</span></span>
+
+  const ok = pickup.status === 'synced' || pickup.status === 'simulated'
+  return (
+    <span className="flex flex-col gap-1">
+      <span>
+        <span className="font-mono">{pickup.nickname ?? 'Not assigned'}</span>
+        {' · '}
+        <span className={cn(ok ? 'text-emerald-700' : pickup.status === 'failed' ? 'text-red-700' : 'text-amber-700')}>
+          {pickup.status ? PICKUP_STATUS_TEXT[pickup.status] : 'Not registered'}
+        </span>
+        {pickup.syncedAt && <span className="text-xs font-normal text-slate-500"> · {formatDateTime(pickup.syncedAt)}</span>}
+      </span>
+      {pickup.bookingNickname !== pickup.nickname && (
+        <span className="text-xs font-normal text-amber-700">Parcels book from <span className="font-mono">{pickup.bookingNickname}</span> until this is registered.</span>
+      )}
+      {pickup.addressChanged && <span className="text-xs font-normal text-amber-700">The pickup address changed since it was registered.</span>}
+      {(error ?? pickup.lastError) && !ok && <span className="text-xs font-normal text-red-700">{error ?? pickup.lastError}</span>}
+      <span>
+        <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => void sync()}>
+          {busy ? <Spinner className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" aria-hidden />} Sync pickup
+        </button>
+      </span>
+    </span>
   )
 }

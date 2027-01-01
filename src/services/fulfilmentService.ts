@@ -43,6 +43,8 @@ export const fulfilmentService = (scope: 'seller' | 'admin') => {
   const base = scope === 'seller' ? '/seller/orders' : '/admin/seller-orders'
   return {
     setup: () => apiClient.get<ShippingSetup>(`/${scope}/shipping/setup`),
+    /** Seller only: where couriers collect this seller's parcels (own Shiprocket pickup location). */
+    pickupLocation: () => apiClient.get<{ nickname?: string; bookingNickname: string; status?: string; isOfficialStore: boolean }>(`/seller/shipping/pickup-location`),
     accept: (sub: string) => apiClient.post<OrderDetail>(`${base}/${enc(sub)}/accept`),
     pack: (sub: string, parcel: { weightGrams: number; lengthCm: number; breadthCm: number; heightCm: number }) =>
       apiClient.post<OrderDetail>(`${base}/${enc(sub)}/pack`, parcel),
